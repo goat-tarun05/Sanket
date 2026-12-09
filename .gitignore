@@ -5,3 +5,5 @@ __pycache__/
 .env
 *.log
 .DS_Store
+# local AI-assistant notes
+CLAUDE.md

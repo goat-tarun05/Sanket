@@ -22,5 +22,5 @@
       "text_file": "whatsapp_message.txt"
     }
   ],
-  "_note": "When you record the voice notes, save them as samples/<case>/voice.m4a (or .mp3/.wav), set \"audio\": \"voice.m4a\" and set \"text\" to null. The browser converts the audio to WAV before upload."
+  "_note": "Fictional demo cases. The voice notes are given as typed transcripts. To use a recorded file instead, add it to the case folder and set \"audio\" to its name (the browser converts it to WAV), then refresh the saved backup with: python -m scripts.record_demo_cache"
 }

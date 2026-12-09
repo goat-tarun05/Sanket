@@ -136,7 +136,7 @@ gcloud run deploy sanket --source . --region asia-south1 --allow-unauthenticated
 ```
 app/          FastAPI app: main (API), gemini_client, verifier, rules, handoff (SBAR/FHIR/QR), security, models, demo_cache
 data/         drugs.json · interactions.json · red_flags.json   (curated, human-readable, English + Hindi actions)
-prompts/      extraction and verifier system prompts, SBAR template
+prompts/      extraction and verifier system prompts (the SBAR handoff is built in code, not by Gemini)
 static/       accessible single-page UI (vanilla JS, no build step), i18n.js holds English and Hindi text
 samples/      3 fictional, watermarked demo cases with expected outputs and saved Gemini results
 scripts/      record_demo_cache.py (refreshes the saved demo results)
