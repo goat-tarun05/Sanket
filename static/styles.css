@@ -15,6 +15,8 @@
   font-size: 17px;
 }
 * { box-sizing: border-box; }
+/* A class that sets display (e.g. .alert.checking { display: flex }) must never un-hide an element. */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; color: var(--ink); background: var(--bg);

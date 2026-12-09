@@ -41,6 +41,11 @@ def test_calm_styling_only():
     assert not re.search(r"gradient|backdrop-filter|blur\(|text-shadow|@font-face", CSS)
 
 
+def test_hidden_attribute_always_wins():
+    # Without this, `.alert.checking { display: flex }` kept the "check running" banner visible.
+    assert re.search(r"\[hidden\]\s*\{\s*display:\s*none\s*!important", CSS)
+
+
 def test_aria_labels_on_generic_elements_have_a_role():
     # Screen readers ignore aria-label on a plain div/span, so each needs a role.
     for tag in re.findall(r"<(?:div|span)\b[^>]*\baria-label[^>]*>", HTML):
