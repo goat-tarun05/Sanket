@@ -41,6 +41,12 @@ def test_calm_styling_only():
     assert not re.search(r"gradient|backdrop-filter|blur\(|text-shadow|@font-face", CSS)
 
 
+def test_aria_labels_on_generic_elements_have_a_role():
+    # Screen readers ignore aria-label on a plain div/span, so each needs a role.
+    for tag in re.findall(r"<(?:div|span)\b[^>]*\baria-label[^>]*>", HTML):
+        assert "role=" in tag, tag
+
+
 def test_csp_header_blocks_inline_and_external_code():
     csp = TestClient(main.app).get("/").headers["content-security-policy"]
     assert "script-src 'self'" in csp and "style-src 'self'" in csp and "'unsafe-inline'" not in csp
