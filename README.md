@@ -10,8 +10,23 @@
 
 ---
 
+## Chosen vertical
+**Healthcare: emergency medical intake and handoff.**
+
+- **Main user:** a worried family member at home or on the way to hospital, often typing or speaking in Hindi or Hinglish, holding a pile of old prescriptions and medicine strips.
+- **Second user:** the doctor or triage nurse who receives the patient and needs the key facts in under a minute.
+
 ## The problem
 In the "golden hour" after an emergency, families arrive at the hospital with papers, strips and half-remembered facts. Critical details (a blood thinner, a penicillin allergy written on a 2019 discharge summary) get lost or contradicted. AI can read this chaos, but **AI that is confidently wrong is dangerous**. So Sanket never acts on unverified output.
+
+## Approach and logic
+Sanket splits the work between AI and fixed rules:
+
+- **Gemini reads.** It turns photos, voice and text into structured facts, each with the exact words it came from, and then a second Gemini call audits those facts against the raw inputs.
+- **Code decides.** Triage, drug interactions, allergy clashes, the SBAR handoff, the QR code and the FHIR record all come from deterministic code and human-readable data files (`data/*.json`), never from Gemini.
+- **A person confirms.** Anything not clearly verified must be accepted or removed by the user before a handoff can be made.
+
+The decisions depend on the patient's context: the same symptom leads to different advice depending on the medicines found (for example, a head injury on a blood thinner is RED), the patient's age (rules for infants and older adults), pregnancy, measured vitals (blood sugar, BP, SpO2, temperature) and known allergies. Rules can only raise urgency, never lower it.
 
 ## How it works
 
@@ -36,8 +51,12 @@ flowchart LR
    - **Gemini auditor:** a *second, independent* Gemini call re-reads the raw inputs and marks each fact supported / partially supported / unsupported / contradicted, and lists anything the first pass **missed**.
    - **Drug dictionary:** medicine names are normalised against common Indian brands (Ecosprin → aspirin, Glycomet → metformin…); unknown names must be confirmed.
 4. **Safety rules (no AI):** 25 red-flag rules (stroke, heart attack, head injury on blood thinners, hypoglycaemia, snakebite, poisoning…), with Hinglish keyword fallbacks, plus 25 dangerous drug combinations and allergy cross-reactivity. **Rules can only raise urgency, never lower it.**
-5. **Human in the loop:** the *Generate handoff* button stays locked until every uncertain item and every conflict has been decided by a person.
+5. **Human in the loop:** the *Generate handoff* button stays locked until every uncertain item and every conflict has been decided by a person. A "How Sanket checked this" panel shows the counts from each check.
 6. **Act:** an SBAR handoff card (the format clinicians use), a QR code for the hospital desk, read-aloud, print, a **FHIR R4** bundle for hospital systems, and one-tap 112 / 108 calls.
+
+**Speed:** results arrive in two phases over one request. The first-pass facts and the rules-engine triage appear after about 7–10 s; decisions unlock when the independent audit finishes.
+
+**Language:** the whole interface switches between English and Hindi (Devanagari). In Hindi, the family gets a Hindi "what to do now" checklist and Hindi read-aloud; the SBAR handoff for the doctor stays in English.
 
 ## The demo moment
 Load the demo case **"Allergy nobody remembered"**: the voice note says *"koi allergy nahi hai"*, a 2019 discharge summary says **penicillin allergy**, and today's prescription has **Augmentin** (a penicillin). Sanket shows the conflict, flags a critical allergy clash, and blocks the handoff until a human resolves it.
@@ -62,7 +81,27 @@ Load the demo case **"Allergy nobody remembered"**: the voice note says *"koi al
 - All rendering uses `textContent` (no HTML injection from AI output).
 
 ## Accessibility
-Semantic HTML landmarks, a skip link, labelled controls, full keyboard use with visible focus, `aria-live` progress and pending counters, status shown by **icon + text + colour** (never colour alone), 48 px touch targets, `prefers-reduced-motion`, read-aloud of the handoff, and a print stylesheet. Voice input in any language helps people who can't type in English.
+English and Hindi interface (the choice is remembered), semantic HTML landmarks, a skip link, labelled controls, full keyboard use with visible focus, `aria-live` progress and pending counters, status shown by **icon + text + colour** (never colour alone), 48 px touch targets, `prefers-reduced-motion`, read-aloud of the handoff, and a print stylesheet. Voice input in any language helps people who can't type in English.
+
+## Assumptions
+- Sanket is **decision support, not diagnosis**. A person confirms every uncertain fact, and the advice is standard first aid plus "see a doctor / call 112".
+- Users are in **India**: emergency numbers 112 and 108, common Indian medicine brands, and inputs in English, Hindi or Hinglish.
+- The user has a phone or computer with a modern browser and an internet connection; Gemini is reachable from the server.
+- The medical data is a **demo set**: 74 common drugs, 25 dangerous combinations and 25 red-flag rules. Medicines outside the dictionary are flagged for the user to check, not guessed.
+- Vital-sign thresholds are standard adult first-aid thresholds (for example, blood sugar below 70 mg/dL, SpO2 below 92%).
+- Photos are of printed or handwritten documents that a person could read; images that are blurry or not medical are reported, not guessed.
+- There are no accounts and no saved history: each case stands alone, and nothing is stored on the server.
+- All demo patients, doctors and clinics are fictional.
+
+## How the evaluation areas are covered
+| Area | Where to look |
+|---|---|
+| Code quality | Small modules with one job each (`app/`), typed Pydantic models, ruff and mypy clean, CI on every push |
+| Security | `app/security.py` (CSP, upload checks, rate limit), no storage, secrets only via Secret Manager, non-root container |
+| Efficiency | Photos resized to 1600 px and audio converted to 16 kHz mono in the browser before upload; low Gemini thinking level; rules data loaded once and cached; first look streamed before the audit finishes |
+| Testing | 70 pytest tests (rules, verifier, API, streaming, demo backup, Hindi parity, front-end rules), run in GitHub Actions with a Docker smoke test |
+| Accessibility | Keyboard and screen-reader support, status by icon + text + colour, Hindi interface, voice input, read-aloud |
+| Problem alignment | Messy voice, photo and text input → verified checklist, alert and handoff, with every fact checked before any action is suggested |
 
 ## Run locally
 ```bash
@@ -95,12 +134,14 @@ gcloud run deploy sanket --source . --region asia-south1 --allow-unauthenticated
 
 ## Project layout
 ```
-app/          FastAPI app: main (API), gemini_client, verifier, rules, handoff (SBAR/FHIR/QR), security, models
-data/         drugs.json · interactions.json · red_flags.json   (curated, human-readable)
+app/          FastAPI app: main (API), gemini_client, verifier, rules, handoff (SBAR/FHIR/QR), security, models, demo_cache
+data/         drugs.json · interactions.json · red_flags.json   (curated, human-readable, English + Hindi actions)
 prompts/      extraction and verifier system prompts, SBAR template
-static/       accessible single-page UI (vanilla JS, no build step)
-samples/      3 fictional, watermarked demo cases with expected outputs
+static/       accessible single-page UI (vanilla JS, no build step), i18n.js holds English and Hindi text
+samples/      3 fictional, watermarked demo cases with expected outputs and saved Gemini results
+scripts/      record_demo_cache.py (refreshes the saved demo results)
 tests/        pytest suite
+.github/      CI workflow
 ```
 
 ---
