@@ -12,7 +12,8 @@ import asyncio
 import json
 import mimetypes
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import Any
 
 from app import gemini_client
 from app.config import GEMINI_FALLBACK_MODEL, GEMINI_MODEL, SAMPLES_DIR
@@ -20,7 +21,8 @@ from app.demo_cache import CACHE_FILE, fingerprint
 from app.gemini_client import MediaPart
 
 
-def case_inputs(case: dict) -> tuple[list[bytes], bytes | None, str]:
+def case_inputs(case: dict[str, Any]) -> tuple[list[bytes], bytes | None, str]:
+    """A demo case's photos, voice note and text, exactly as the browser would send them."""
     folder = SAMPLES_DIR / case["id"]
     images = [(folder / name).read_bytes() for name in case.get("images") or []]
     audio = None
@@ -33,28 +35,30 @@ def case_inputs(case: dict) -> tuple[list[bytes], bytes | None, str]:
     return images, audio, text.replace("\r\n", "\n").strip()
 
 
-async def record(case: dict) -> None:
+async def record(case: dict[str, Any]) -> None:
+    """Run both Gemini passes on one case and save the result next to its inputs."""
     images, audio, text = case_inputs(case)
-    media = [MediaPart(b, mimetypes.guess_type(n)[0] or "image/jpeg", f"image:{i}")
-             for i, (b, n) in enumerate(zip(images, case["images"], strict=True), 1)]
+    media = [MediaPart(data, mimetypes.guess_type(name)[0] or "image/jpeg", f"image:{number}")
+             for number, (data, name) in enumerate(zip(images, case["images"], strict=True), 1)]
     extraction = await gemini_client.extract(media, text)
     verification = await gemini_client.verify(media, text, extraction)
-    out = {
+    backup = {
         "_note": "Saved output of a real Gemini run, shown only as a labelled backup when Gemini is unavailable.",
         "case_id": case["id"],
         "fingerprint": fingerprint(images, audio, text),
-        "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "models": [GEMINI_MODEL, GEMINI_FALLBACK_MODEL],
         "extraction": extraction.model_dump(),
         "verification": verification.model_dump(),
     }
     path = SAMPLES_DIR / case["id"] / CACHE_FILE
-    path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    path.write_text(json.dumps(backup, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"saved {path.relative_to(SAMPLES_DIR.parent)}: {len(extraction.medications)} medicines, "
           f"{len(verification.verdicts)} verdicts")
 
 
 async def main(only: list[str]) -> None:
+    """Record every case, or only the case ids given on the command line."""
     cases = json.loads((SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))["cases"]
     for case in cases:
         if not only or case["id"] in only:

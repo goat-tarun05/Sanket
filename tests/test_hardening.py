@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from starlette.requests import Request
 
 from app import config, gemini_client, main
-from app.gemini_client import GeminiUnavailable
+from app.gemini_client import GeminiUnavailableError
 from app.security import RateLimiter, check_audio, check_image
 
 
@@ -79,16 +79,16 @@ def test_invalid_json_is_retried(fake_gemini):
 
 def test_all_attempts_fail_raises_unavailable(fake_gemini):
     models = fake_gemini(RuntimeError("429"), "slow", "garbage")
-    with pytest.raises(GeminiUnavailable):
+    with pytest.raises(GeminiUnavailableError):
         run(gemini_client._generate("sys", [], Answer, 0.0))
     assert models.calls == ["primary", "fallback", "primary"]
 
 
 def test_missing_key_is_not_retried(monkeypatch):
     def no_key():
-        raise GeminiUnavailable("GEMINI_API_KEY is not set on the server.")
+        raise GeminiUnavailableError("GEMINI_API_KEY is not set on the server.")
     monkeypatch.setattr(gemini_client, "_client", no_key)
-    with pytest.raises(GeminiUnavailable, match="not set"):
+    with pytest.raises(GeminiUnavailableError, match="not set"):
         run(gemini_client._generate("sys", [], Answer, 0.0))
 
 
@@ -115,6 +115,36 @@ def test_invalid_wav_header_is_rejected():
 def test_unsupported_audio_type_is_rejected():
     with pytest.raises(HTTPException):
         check_audio(b"\x00" * 10, "video/mp4")
+
+
+@pytest.mark.parametrize("mime", ["image/jpeg", "image/png", "image/webp"])
+def test_empty_image_is_rejected(mime):
+    with pytest.raises(HTTPException, match="empty") as error:
+        check_image(b"", mime, "Photo 1")
+    assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize("mime", ["audio/wav", "audio/mpeg", "audio/ogg"])
+def test_empty_audio_is_rejected(mime):
+    with pytest.raises(HTTPException, match="empty") as error:
+        check_audio(b"", mime)
+    assert error.value.status_code == 400
+
+
+def test_empty_uploads_are_rejected_by_the_api():
+    client = TestClient(main.app)
+    main.limiter.hits.clear()
+    photo = client.post("/api/analyze", files={"images": ("x.png", b"", "image/png")})
+    assert photo.status_code == 400 and "empty" in photo.json()["detail"]
+    voice = client.post("/api/analyze", files={"audio": ("v.wav", b"", "audio/wav")})
+    assert voice.status_code == 400 and "empty" in voice.json()["detail"]
+
+
+def test_cross_origin_isolation_headers():
+    headers = TestClient(main.app).get("/").headers
+    assert headers["cross-origin-opener-policy"] == "same-origin"
+    assert headers["cross-origin-resource-policy"] == "same-origin"
+    assert headers["permissions-policy"].startswith("microphone=(self)")
 
 
 # ---------- middleware ----------

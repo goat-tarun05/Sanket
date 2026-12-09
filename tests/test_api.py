@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import gemini_client, main
-from app.gemini_client import GeminiUnavailable
+from app.gemini_client import GeminiUnavailableError
 from app.verifier import build_review
 from tests.fakes import VOICE, case2_extraction, case2_verification
 
@@ -86,7 +86,7 @@ def test_analyze_full_flow(client):
 
 def test_extraction_failure_returns_503(client, monkeypatch):
     async def boom(media, text):
-        raise GeminiUnavailable("down")
+        raise GeminiUnavailableError("down")
 
     monkeypatch.setattr(gemini_client, "extract", boom)
     r = client.post("/api/analyze", data={"text": "fever"})
@@ -95,7 +95,7 @@ def test_extraction_failure_returns_503(client, monkeypatch):
 
 def test_verifier_failure_fails_safe(client, monkeypatch):
     async def boom(media, text, ex):
-        raise GeminiUnavailable("down")
+        raise GeminiUnavailableError("down")
 
     monkeypatch.setattr(gemini_client, "verify", boom)
     body = client.post("/api/analyze", data={"text": VOICE}).json()
@@ -122,7 +122,7 @@ def test_stream_sends_first_look_then_verified(client):
 
 def test_stream_verifier_failure_fails_safe(client, monkeypatch):
     async def boom(media, text, ex):
-        raise GeminiUnavailable("down")
+        raise GeminiUnavailableError("down")
 
     monkeypatch.setattr(gemini_client, "verify", boom)
     final = _phases(client.post("/api/analyze?stream=true", data={"text": VOICE}))[-1]
@@ -141,7 +141,7 @@ def test_stream_unexpected_error_is_reported_in_stream(client, monkeypatch):
 
 def test_stream_extraction_failure_is_plain_503(client, monkeypatch):
     async def boom(media, text):
-        raise GeminiUnavailable("down")
+        raise GeminiUnavailableError("down")
 
     monkeypatch.setattr(gemini_client, "extract", boom)
     r = client.post("/api/analyze?stream=true", data={"text": "fever"})

@@ -4,18 +4,33 @@ target-version = "py312"
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
-# pyflakes, pycodestyle errors, import order, bugbear, security checks
-select = ["F", "E", "W", "I", "B", "S"]
-ignore = ["S101", "B008"]  # assert is fine; B008 flags FastAPI's File()/Form() defaults
+# pyflakes, pycodestyle, import order, bugbear, security, complexity, naming, simplification,
+# return style, modern syntax, pylint, type annotations and docstrings on public code
+select = ["F", "E", "W", "I", "B", "S", "C90", "N", "SIM", "RET", "UP", "PIE", "PERF", "PL", "ANN", "D1"]
+ignore = [
+    "S101",     # assert is fine
+    "B008",     # flags FastAPI's File()/Form() defaults
+    "D105",     # magic methods document themselves
+    "D107",     # __init__ is described by its class docstring
+    "PLR0913",  # build_report takes its seven inputs as keyword-only arguments
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S"]
+"tests/*" = ["S", "D1", "ANN", "PLR2004", "PLR0913", "PLR0917", "PLC0415"]
 
 [tool.mypy]
 python_version = "3.12"
 files = ["app"]
 ignore_missing_imports = true
 check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_optional = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

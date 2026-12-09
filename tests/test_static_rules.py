@@ -52,6 +52,22 @@ def test_aria_labels_on_generic_elements_have_a_role():
         assert "role=" in tag, tag
 
 
+def test_capture_is_marked_busy_while_analyzing():
+    app_js = JS["app.js"]
+    assert 'setAttribute("aria-busy", "true")' in app_js and 'removeAttribute("aria-busy")' in app_js
+
+
+def test_capture_error_describes_the_analyze_button():
+    assert re.search(r'id="analyze-btn"[^>]*aria-describedby="capture-error"', HTML)
+    assert re.search(r'id="capture-error"[^>]*role="alert"', HTML)
+
+
+def test_screen_changes_move_focus_to_the_new_heading():
+    for screen in ("capture", "verify", "handoff"):
+        assert re.search(rf'<h1 id="{screen}-title" tabindex="-1"', HTML), screen
+    assert "heading.focus()" in JS["app.js"]
+
+
 def test_csp_header_blocks_inline_and_external_code():
     csp = TestClient(main.app).get("/").headers["content-security-policy"]
     assert "script-src 'self'" in csp and "style-src 'self'" in csp and "'unsafe-inline'" not in csp

@@ -3,7 +3,7 @@
 `Gx*` models are sent to Gemini as `response_schema`, so they avoid defaults and
 dict types (unsupported there). App-facing models are separate.
 """
-from typing import Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -11,17 +11,21 @@ from pydantic import BaseModel, Field
 
 
 class GxPatient(BaseModel):
-    name: Optional[str]
-    age_years: Optional[float]
+    """Patient details as Gemini read them."""
+
+    name: str | None
+    age_years: float | None
     sex: Literal["M", "F", "Other", "Unknown"]
-    pregnant: Optional[bool]
+    pregnant: bool | None
 
 
 class GxMedication(BaseModel):
+    """One medicine as written on a prescription, strip or message."""
+
     brand_as_written: str
-    generic_guess: Optional[str]
-    dose: Optional[str]
-    frequency: Optional[str]
+    generic_guess: str | None
+    dose: str | None
+    frequency: str | None
     possibly_outdated: bool
     source: str
     evidence_quote: str
@@ -29,14 +33,18 @@ class GxMedication(BaseModel):
 
 
 class GxAllergy(BaseModel):
+    """One allergy and the reaction, if stated."""
+
     substance: str
-    reaction: Optional[str]
+    reaction: str | None
     source: str
     evidence_quote: str
     confidence: float
 
 
 class GxCondition(BaseModel):
+    """A known medical condition."""
+
     name: str
     source: str
     evidence_quote: str
@@ -44,14 +52,18 @@ class GxCondition(BaseModel):
 
 
 class GxSymptom(BaseModel):
+    """A current symptom and when it started."""
+
     name: str
-    onset_time: Optional[str]
+    onset_time: str | None
     source: str
     evidence_quote: str
     confidence: float
 
 
 class GxVital(BaseModel):
+    """A vital-sign reading with its unit in the kind name."""
+
     kind: Literal["blood_sugar_mg_dl", "bp_systolic", "bp_diastolic", "temperature_f",
                   "temperature_c", "spo2_percent", "pulse_bpm"]
     value: float
@@ -60,6 +72,8 @@ class GxVital(BaseModel):
 
 
 class GxConflict(BaseModel):
+    """Two inputs that disagree about the same fact."""
+
     field: str
     side_a: str
     side_a_source: str
@@ -68,9 +82,11 @@ class GxConflict(BaseModel):
 
 
 class GxExtraction(BaseModel):
+    """Gemini's first pass: every fact found in the inputs, each with its source and quote."""
+
     detected_language: str
-    audio_transcript: Optional[str]
-    audio_translation_en: Optional[str]
+    audio_transcript: str | None
+    audio_translation_en: str | None
     input_quality_issues: list[str]
     patient: GxPatient
     medications: list[GxMedication]
@@ -89,14 +105,18 @@ class GxExtraction(BaseModel):
 
 
 class GxVerdict(BaseModel):
+    """The auditor's judgement on one extracted item."""
+
     item_path: str
     verdict: Literal["supported", "partially_supported", "unsupported", "contradicted"]
-    found_quote: Optional[str]
-    correction: Optional[str]
+    found_quote: str | None
+    correction: str | None
     reason: str
 
 
 class GxMissed(BaseModel):
+    """A fact the auditor found that the first pass missed."""
+
     category: Literal["medication", "allergy", "condition", "symptom", "vital", "other"]
     description: str
     source: str
@@ -104,6 +124,8 @@ class GxMissed(BaseModel):
 
 
 class GxVerification(BaseModel):
+    """Gemini's independent audit of the extraction."""
+
     verdicts: list[GxVerdict]
     missed_items: list[GxMissed]
     additional_conflicts: list[GxConflict]
@@ -121,17 +143,19 @@ class ReviewItem(BaseModel):
     id: str
     category: Literal["patient", "medication", "allergy", "condition", "symptom", "vital", "missed"]
     label: str
-    detail: Optional[str] = None
-    data: dict = Field(default_factory=dict)
-    source: Optional[str] = None
-    evidence_quote: Optional[str] = None
-    confidence: Optional[float] = None
+    detail: str | None = None
+    data: dict[str, Any] = Field(default_factory=dict)
+    source: str | None = None
+    evidence_quote: str | None = None
+    confidence: float | None = None
     status: Status
     notes: list[str] = Field(default_factory=list)
     high_alert: bool = False
 
 
 class Conflict(BaseModel):
+    """A conflict between two inputs, shown for a person to resolve."""
+
     id: str
     field: str
     side_a: str
@@ -141,6 +165,8 @@ class Conflict(BaseModel):
 
 
 class FiredRule(BaseModel):
+    """A red-flag rule that matched, with its actions in English and Hindi."""
+
     id: str
     name: str
     name_hi: str = ""
@@ -151,6 +177,8 @@ class FiredRule(BaseModel):
 
 
 class InteractionHit(BaseModel):
+    """A dangerous medicine combination or allergy clash."""
+
     id: str
     severity: Literal["critical", "high", "moderate"]
     drugs: list[str]
@@ -160,6 +188,8 @@ class InteractionHit(BaseModel):
 
 
 class SafetyReport(BaseModel):
+    """The rules engine's triage, warnings and family checklist."""
+
     triage: Triage
     fired_rules: list[FiredRule]
     interactions: list[InteractionHit]
@@ -183,9 +213,11 @@ class CheckStats(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
+    """Everything the Verify screen needs."""
+
     detected_language: str
-    transcript: Optional[str]
-    transcript_en: Optional[str]
+    transcript: str | None
+    transcript_en: str | None
     situation_summary: str
     situation_summary_hi: str = ""
     input_quality_issues: list[str]
@@ -197,39 +229,49 @@ class AnalyzeResponse(BaseModel):
     verifier_ran: bool
     verifier_pending: bool = False
     # Set only when a demo case fell back to a saved real-Gemini result: {"case_id", "recorded_at"}.
-    demo_backup: Optional[dict] = None
-    checks: Optional[CheckStats] = None
+    demo_backup: dict[str, str] | None = None
+    checks: CheckStats | None = None
 
 
 # ---------- Handoff request ----------
 
 
 class ConfirmedMedication(BaseModel):
+    """A medicine a person confirmed."""
+
     brand: str = Field(max_length=120)
-    generic: Optional[str] = Field(default=None, max_length=120)
-    dose: Optional[str] = Field(default=None, max_length=80)
-    frequency: Optional[str] = Field(default=None, max_length=120)
+    generic: str | None = Field(default=None, max_length=120)
+    dose: str | None = Field(default=None, max_length=80)
+    frequency: str | None = Field(default=None, max_length=120)
     possibly_outdated: bool = False  # came from an older document, not today's prescription
 
 
 class ConfirmedAllergy(BaseModel):
+    """An allergy a person confirmed."""
+
     substance: str = Field(max_length=120)
-    reaction: Optional[str] = Field(default=None, max_length=200)
+    reaction: str | None = Field(default=None, max_length=200)
 
 
 class ConfirmedVital(BaseModel):
+    """A vital-sign reading a person confirmed."""
+
     kind: str = Field(max_length=40)
     value: float
 
 
 class ConfirmedPatient(BaseModel):
-    name: Optional[str] = Field(default=None, max_length=120)
-    age_years: Optional[float] = Field(default=None, ge=0, le=130)
+    """Patient details a person confirmed."""
+
+    name: str | None = Field(default=None, max_length=120)
+    age_years: float | None = Field(default=None, ge=0, le=130)
     sex: str = Field(default="Unknown", max_length=10)
-    pregnant: Optional[bool] = None
+    pregnant: bool | None = None
 
 
 class HandoffRequest(BaseModel):
+    """Only the facts a person confirmed on the Verify screen."""
+
     patient: ConfirmedPatient
     medications: list[ConfirmedMedication] = Field(default_factory=list, max_length=40)
     allergies: list[ConfirmedAllergy] = Field(default_factory=list, max_length=20)
@@ -238,14 +280,25 @@ class HandoffRequest(BaseModel):
     vitals: list[ConfirmedVital] = Field(default_factory=list, max_length=20)
     resolved_notes: list[str] = Field(default_factory=list, max_length=20)
     situation_summary: str = Field(default="", max_length=1500)
-    onset_time: Optional[str] = Field(default=None, max_length=80)
+    onset_time: str | None = Field(default=None, max_length=80)
     raw_text: str = Field(default="", max_length=20000)
 
 
+class SbarCard(BaseModel):
+    """Situation, Background, Assessment, Recommendation: one list of lines each."""
+
+    situation: list[str]
+    background: list[str]
+    assessment: list[str]
+    recommendation: list[str]
+
+
 class HandoffResponse(BaseModel):
+    """The finished handoff: SBAR card, safety report, FHIR bundle and QR code."""
+
     triage: Triage
-    sbar: dict
+    sbar: SbarCard
     safety: SafetyReport
-    fhir: dict
+    fhir: dict[str, Any]
     qr_svg: str
     generated_at: str

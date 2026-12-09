@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import demo_cache, gemini_client, main
 from app.config import SAMPLES_DIR
-from app.gemini_client import GeminiUnavailable
+from app.gemini_client import GeminiUnavailableError
 from scripts.record_demo_cache import case_inputs
 
 CASES = json.loads((SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))["cases"]
@@ -21,7 +21,7 @@ def files_for(case):
 @pytest.fixture
 def down(monkeypatch):
     async def boom(*args):
-        raise GeminiUnavailable("down")
+        raise GeminiUnavailableError("down")
 
     monkeypatch.setattr(gemini_client, "extract", boom)
     monkeypatch.setattr(gemini_client, "verify", boom)

@@ -159,46 +159,94 @@ const I18N = {
 /* Fixed notes produced by the server's verifier, matched by their English start. */
 const NOTE_HI = [
   ["Independent check unavailable", "स्वतंत्र जाँच उपलब्ध नहीं। कृपया पुष्टि करें।"],
-  ["Low confidence", (n) => n.replace("Low confidence", "कम भरोसा")],
+  ["Low confidence", (note) => note.replace("Low confidence", "कम भरोसा")],
   ["Evidence quote not found", "सबूत का वाक्य स्रोत में हूबहू नहीं मिला।"],
   ["Not checked by the auditor", "जाँचकर्ता ने इसे नहीं जाँचा।"],
-  ["Auditor could not find this", (n) => "जाँचकर्ता को यह इनपुट में नहीं मिला: " + n.split(": ").slice(1).join(": ")],
-  ["Auditor found a contradiction", (n) => "जाँचकर्ता को विरोधाभास मिला: " + n.split(": ").slice(1).join(": ")],
-  ["Auditor:", (n) => "जाँचकर्ता: " + n.slice("Auditor:".length).trim()],
+  ["Auditor could not find this", (note) => "जाँचकर्ता को यह इनपुट में नहीं मिला: " + afterFirstColon(note)],
+  ["Auditor found a contradiction", (note) => "जाँचकर्ता को विरोधाभास मिला: " + afterFirstColon(note)],
+  ["Auditor:", (note) => "जाँचकर्ता: " + note.slice("Auditor:".length).trim()],
   ["Not in Sanket's drug dictionary", "यह दवा Sanket की दवा-सूची में नहीं है। स्ट्रिप पर नाम जाँचें।"],
-  ["Closest dictionary match", (n) => n.replace("Closest dictionary match:", "सबसे नज़दीकी दवा:")],
+  ["Closest dictionary match", (note) => note.replace("Closest dictionary match:", "सबसे नज़दीकी दवा:")],
   ["From an older document", "पुराने दस्तावेज़ से। क्या यह दवा अभी भी चल रही है?"],
   ["The auditor thinks", "जाँचकर्ता के अनुसार पहली बार में यह छूट गया था। सही हो तो जोड़ें।"],
 ];
 
-let LANG = (() => {
-  try { const saved = localStorage.getItem("sanket-lang"); if (saved === "hi" || saved === "en") return saved; } catch { /* private mode */ }
-  return (navigator.language || "").toLowerCase().startsWith("hi") ? "hi" : "en";
-})();
+const LANG_STORAGE_KEY = "sanket-lang";
 
-function t(key, params = {}) {
-  const s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? ""));
+/**
+ * Everything after the first ": " (the server's reason text).
+ * @param {string} note
+ * @returns {string}
+ */
+function afterFirstColon(note) {
+  return note.split(": ").slice(1).join(": ");
 }
 
+/**
+ * The saved language, else Hindi when the browser prefers it, else English.
+ * @returns {"en"|"hi"}
+ */
+function initialLanguage() {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === "hi" || saved === "en") return saved;
+  } catch {
+    /* private mode */
+  }
+  return (navigator.language || "").toLowerCase().startsWith("hi") ? "hi" : "en";
+}
+
+let LANG = initialLanguage();
+
+/**
+ * Translate a key into the current language, filling {placeholders} from params.
+ * Falls back to English, then to the key itself.
+ * @param {string} key
+ * @param {Object<string, *>} [params]
+ * @returns {string}
+ */
+function t(key, params = {}) {
+  const template = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
+  return template.replace(/\{(\w+)\}/g, (_, name) => (params[name] ?? ""));
+}
+
+/**
+ * Hindi version of a fixed server note (other notes pass through unchanged).
+ * @param {string} note
+ * @returns {string}
+ */
 function translateNote(note) {
   if (LANG !== "hi") return note;
-  for (const [prefix, hi] of NOTE_HI) {
-    if (note.startsWith(prefix)) return typeof hi === "function" ? hi(note) : hi;
+  for (const [prefix, hindi] of NOTE_HI) {
+    if (note.startsWith(prefix)) return typeof hindi === "function" ? hindi(note) : hindi;
   }
   return note;
 }
 
-/* Static text in index.html: data-i18n (text), data-i18n-placeholder, data-i18n-aria (aria-label). */
+/** Static text in index.html: data-i18n (text), data-i18n-placeholder, data-i18n-aria (aria-label). */
 function applyStaticText() {
   document.documentElement.lang = LANG;
-  document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((n) => { n.placeholder = t(n.dataset.i18nPlaceholder); });
-  document.querySelectorAll("[data-i18n-aria]").forEach((n) => { n.setAttribute("aria-label", t(n.dataset.i18nAria)); });
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+    node.setAttribute("aria-label", t(node.dataset.i18nAria));
+  });
 }
 
+/**
+ * Switch language, remember it and redraw the static text.
+ * @param {"en"|"hi"} lang
+ */
 function setLang(lang) {
   LANG = lang;
-  try { localStorage.setItem("sanket-lang", lang); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
+  } catch {
+    /* private mode */
+  }
   applyStaticText();
 }

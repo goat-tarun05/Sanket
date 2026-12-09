@@ -7,29 +7,39 @@ import logging
 import sys
 import time
 import uuid
-from typing import Optional
+from collections.abc import AsyncIterator, Awaitable
+from dataclasses import dataclass, field
+from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, demo_cache, gemini_client
-from .gemini_client import GeminiUnavailable, MediaPart
+from .gemini_client import GeminiUnavailableError, MediaPart
 from .handoff import build_handoff
-from .models import AnalyzeResponse, HandoffRequest, HandoffResponse
+from .models import AnalyzeResponse, GxExtraction, GxVerification, HandoffRequest, HandoffResponse
 from .rules import build_report
 from .security import RateLimiter, SecurityHeaders, check_audio, check_image
 from .verifier import build_review, check_stats
 
+LOG_FIELDS = ("model", "error", "request_id", "latency_ms", "triage", "items", "images", "audio")
+REQUEST_ID_CHARS = 12
+NDJSON = "application/x-ndjson"
+STREAM_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+
+AI_UNAVAILABLE = "The AI service is unavailable right now. Please try again, or call 112 if this is an emergency."
+CHECK_FAILED = "The independent check failed. Please try again, or call 112 if this is an emergency."
+GEMINI_ERRORS = (GeminiUnavailableError, TimeoutError)
+
 
 class JsonFormatter(logging.Formatter):
-    """One JSON object per line: Cloud Logging parses these into structured logs."""
+    """One JSON object per line, so log platforms parse them as structured logs."""
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
+        """Severity, message, logger name and any known extra fields."""
         payload = {"severity": record.levelname, "message": record.getMessage(), "logger": record.name}
-        for k in ("model", "error", "request_id", "latency_ms", "triage", "items", "images", "audio"):
-            if hasattr(record, k):
-                payload[k] = getattr(record, k)
+        payload.update({key: getattr(record, key) for key in LOG_FIELDS if hasattr(record, key)})
         return json.dumps(payload)
 
 
@@ -44,132 +54,80 @@ limiter = RateLimiter(config.RATE_LIMIT_PER_MIN)
 
 
 @app.exception_handler(Exception)
-async def unhandled(request: Request, exc: Exception):
+async def unhandled(request: Request, exc: Exception) -> JSONResponse:
+    """Never leak internals: log the error type and return a plain message."""
     log.error("unhandled error", extra={"error": type(exc).__name__})
     return JSONResponse({"detail": "Something went wrong. Please try again."}, status_code=500)
 
 
 @app.get("/health")
-def health():
+def health() -> dict[str, str | bool]:
+    """Liveness check; also says whether a Gemini key is configured (never the key itself)."""
     return {"status": "ok", "gemini_configured": bool(config.GEMINI_API_KEY)}
 
 
-async def _read(upload: UploadFile, limit: int) -> bytes:
+# ---------------- Inputs ----------------
+
+
+async def _read_upload(upload: UploadFile, limit: int) -> bytes:
+    """Read at most limit + 1 bytes, so an oversized file is rejected without reading it all."""
     data = await upload.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(400, f"{upload.filename or 'file'} is too large.")
     return data
 
 
-@app.post("/api/analyze", response_model=AnalyzeResponse)
-async def analyze(
-    request: Request,
-    images: Optional[list[UploadFile]] = File(default=None),
-    audio: Optional[UploadFile] = File(default=None),
-    text: str = Form(default=""),
-    stream: bool = False,
-):
-    """Extract, verify and run the safety rules. With ?stream=true the response is NDJSON:
-    an "extracted" line as soon as the first Gemini pass is done, then a "verified" line."""
-    limiter.check(request)
-    started = time.perf_counter()
-    rid = uuid.uuid4().hex[:12]
-    text = (text or "").strip()
+async def _collect_media_parts(images: list[UploadFile], audio: UploadFile | None, text: str) -> list[MediaPart]:
+    """Validate the text, photos and voice note; return the uploads as labelled Gemini parts."""
     if len(text) > config.MAX_TEXT_CHARS:
         raise HTTPException(400, f"Text is longer than {config.MAX_TEXT_CHARS} characters.")
-    images = [i for i in (images or []) if i and i.filename]
     if len(images) > config.MAX_IMAGES:
         raise HTTPException(400, f"Please add at most {config.MAX_IMAGES} photos.")
-
     media: list[MediaPart] = []
-    for n, img in enumerate(images, 1):
-        data = await _read(img, config.MAX_IMAGE_BYTES)
-        media.append(MediaPart(data, check_image(data, (img.content_type or "").lower(), f"Photo {n}"), f"image:{n}"))
-    if audio and audio.filename:
-        data = await _read(audio, config.MAX_AUDIO_BYTES)
+    for number, image in enumerate(images, 1):
+        data = await _read_upload(image, config.MAX_IMAGE_BYTES)
+        mime = check_image(data, (image.content_type or "").lower(), f"Photo {number}")
+        media.append(MediaPart(data, mime, f"image:{number}"))
+    if audio:
+        data = await _read_upload(audio, config.MAX_AUDIO_BYTES)
         media.append(MediaPart(data, check_audio(data, audio.content_type or ""), "audio"))
     if not media and not text:
         raise HTTPException(400, "Add a photo, a voice note or some text first.")
-
-    # Exact demo-case inputs may fall back to a labelled saved Gemini result (see demo_cache.py).
-    backup = demo_cache.find(demo_cache.fingerprint(
-        [m.data for m in media if m.label.startswith("image")],
-        next((m.data for m in media if m.label == "audio"), None), text))
-
-    def backup_response(reason: str) -> AnalyzeResponse:
-        if backup is None:  # only called when a backup exists
-            raise RuntimeError("no demo backup")
-        log.warning("using demo backup", extra={"request_id": rid, "error": reason})
-        result = _build_response(backup.extraction, backup.verification, text)
-        result.demo_backup = {"case_id": backup.case_id, "recorded_at": backup.recorded_at}
-        return result
-
-    async def call(coro):
-        """Demo inputs get a deadline so a slow Gemini never stalls a live demo."""
-        return await (asyncio.wait_for(coro, demo_cache.DEADLINE_S) if backup else coro)
-
-    extraction = None
-    try:
-        extraction = await call(gemini_client.extract(media, text))
-    except (GeminiUnavailable, asyncio.TimeoutError) as e:
-        if not backup:
-            log.warning("extraction unavailable", extra={"request_id": rid, "error": str(e)})
-            raise HTTPException(503, "The AI service is unavailable right now. Please try again, "
-                                     "or call 112 if this is an emergency.") from e
-        early = backup_response(f"extraction: {type(e).__name__}")
-        if not stream:
-            return early
-
-        async def only_backup():
-            yield json.dumps({"phase": "verified", "data": early.model_dump()}, ensure_ascii=False) + "\n"
-
-        return StreamingResponse(only_backup(), media_type="application/x-ndjson",
-                                 headers={"Cache-Control": "no-store"})
-
-    async def verified() -> AnalyzeResponse:
-        verification = None
-        try:
-            verification = await call(gemini_client.verify(media, text, extraction))
-        except (GeminiUnavailable, asyncio.TimeoutError) as e:
-            if backup:
-                return backup_response(f"verification: {type(e).__name__}")
-            # Fail safe: every item will require human confirmation.
-            log.warning("verification unavailable", extra={"request_id": rid, "error": str(e)})
-        result = _build_response(extraction, verification, text)
-        log.info("analyze ok", extra={"request_id": rid, "triage": result.safety.triage, "items": len(result.items),
-                                      "images": len(images), "audio": bool(audio and audio.filename),
-                                      "latency_ms": int((time.perf_counter() - started) * 1000)})
-        return result
-
-    if not stream:
-        return await verified()
-
-    async def phases():
-        # Phase 1: first-pass facts and the rules-engine triage, shown while the auditor runs.
-        first = _build_response(extraction, None, text, pending=True)
-        yield json.dumps({"phase": "extracted", "data": first.model_dump()}, ensure_ascii=False) + "\n"
-        # Phase 2: the complete, independently checked result.
-        try:
-            final = await verified()
-        except Exception as e:  # headers are already sent, so report the error in-stream
-            log.error("stream phase 2 failed", extra={"request_id": rid, "error": type(e).__name__})
-            yield json.dumps({"phase": "error", "detail": "The independent check failed. Please try again, "
-                                                          "or call 112 if this is an emergency."}) + "\n"
-            return
-        yield json.dumps({"phase": "verified", "data": final.model_dump()}, ensure_ascii=False) + "\n"
-
-    return StreamingResponse(phases(), media_type="application/x-ndjson",
-                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    return media
 
 
-def _build_response(extraction, verification, text: str, pending: bool = False) -> AnalyzeResponse:
+def _find_backup(media: list[MediaPart], text: str) -> demo_cache.Backup | None:
+    """Exact demo-case inputs may fall back to a labelled saved Gemini result (see demo_cache.py)."""
+    images = [part.data for part in media if part.label.startswith("image")]
+    audio = next((part.data for part in media if part.label == "audio"), None)
+    return demo_cache.find(demo_cache.fingerprint(images, audio, text))
+
+
+# ---------------- Responses ----------------
+
+
+def _ndjson_line(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, ensure_ascii=False) + "\n"
+
+
+async def _single_line(payload: dict[str, Any]) -> AsyncIterator[str]:
+    yield _ndjson_line(payload)
+
+
+def _ndjson_response(lines: AsyncIterator[str]) -> StreamingResponse:
+    return StreamingResponse(lines, media_type=NDJSON, headers=STREAM_HEADERS)
+
+
+def _build_response(extraction: GxExtraction, verification: GxVerification | None, text: str,
+                    pending: bool = False) -> AnalyzeResponse:
+    """Review items, conflicts, rules-engine safety report and check counts for the Verify screen."""
     items, conflicts = build_review(extraction, verification, text, pending=pending)
-    raw_text = "\n".join(x for x in [extraction.audio_transcript, text] if x)
+    raw_text = "\n".join(part for part in [extraction.audio_transcript, text] if part)
     safety = build_report(
-        meds=[(m.brand_as_written, m.generic_guess) for m in extraction.medications],
-        allergies=[a.substance for a in extraction.allergies],
-        symptoms=[s.name for s in extraction.symptoms],
-        vitals=[(v.kind, v.value) for v in extraction.vitals],
+        meds=[(medication.brand_as_written, medication.generic_guess) for medication in extraction.medications],
+        allergies=[allergy.substance for allergy in extraction.allergies],
+        symptoms=[symptom.name for symptom in extraction.symptoms],
+        vitals=[(vital.kind, vital.value) for vital in extraction.vitals],
         age_years=extraction.patient.age_years, pregnant=extraction.patient.pregnant,
         raw_text=raw_text,
     )
@@ -186,8 +144,103 @@ def _build_response(extraction, verification, text: str, pending: bool = False) 
     )
 
 
+@dataclass
+class AnalyzeRun:
+    """One /api/analyze request: its inputs, the first Gemini pass and the optional demo backup."""
+
+    request_id: str
+    started: float
+    text: str
+    media: list[MediaPart] = field(default_factory=list)
+    backup: demo_cache.Backup | None = None
+    extraction: GxExtraction | None = None
+
+    async def call[ResultT](self, operation: Awaitable[ResultT]) -> ResultT:
+        """Demo inputs get a deadline so a slow Gemini never stalls a live demo."""
+        if self.backup:
+            return await asyncio.wait_for(operation, demo_cache.DEADLINE_S)
+        return await operation
+
+    def from_backup(self, reason: str) -> AnalyzeResponse:
+        """The saved result for a demo case, labelled so the screen says it is a backup."""
+        if self.backup is None:
+            raise RuntimeError("no demo backup")
+        log.warning("using demo backup", extra={"request_id": self.request_id, "error": reason})
+        result = _build_response(self.backup.extraction, self.backup.verification, self.text)
+        result.demo_backup = {"case_id": self.backup.case_id, "recorded_at": self.backup.recorded_at}
+        return result
+
+    async def verified(self) -> AnalyzeResponse:
+        """Run the independent audit. Without it every item needs a person's confirmation (fail safe)."""
+        if self.extraction is None:
+            raise RuntimeError("the extraction must run first")
+        verification = None
+        try:
+            verification = await self.call(gemini_client.verify(self.media, self.text, self.extraction))
+        except GEMINI_ERRORS as error:
+            if self.backup:
+                return self.from_backup(f"verification: {type(error).__name__}")
+            log.warning("verification unavailable", extra={"request_id": self.request_id, "error": str(error)})
+        result = _build_response(self.extraction, verification, self.text)
+        log.info("analyze ok", extra={
+            "request_id": self.request_id, "triage": result.safety.triage, "items": len(result.items),
+            "images": sum(part.label.startswith("image") for part in self.media),
+            "audio": any(part.label == "audio" for part in self.media),
+            "latency_ms": int((time.perf_counter() - self.started) * 1000)})
+        return result
+
+    async def phases(self) -> AsyncIterator[str]:
+        """Phase 1: first-pass facts and the rules triage, shown while the auditor runs.
+        Phase 2: the complete, independently checked result."""
+        if self.extraction is None:
+            raise RuntimeError("the extraction must run first")
+        first = _build_response(self.extraction, None, self.text, pending=True)
+        yield _ndjson_line({"phase": "extracted", "data": first.model_dump()})
+        try:
+            final = await self.verified()
+        except Exception as error:  # headers are already sent, so report the error in-stream
+            log.error("stream phase 2 failed", extra={"request_id": self.request_id, "error": type(error).__name__})
+            yield _ndjson_line({"phase": "error", "detail": CHECK_FAILED})
+            return
+        yield _ndjson_line({"phase": "verified", "data": final.model_dump()})
+
+
+# ---------------- Endpoints ----------------
+
+
+@app.post("/api/analyze", response_model=AnalyzeResponse)
+async def analyze(
+    request: Request,
+    images: list[UploadFile] | None = File(default=None),
+    audio: UploadFile | None = File(default=None),
+    text: str = Form(default=""),
+    stream: bool = False,
+) -> AnalyzeResponse | StreamingResponse:
+    """Extract, verify and run the safety rules. With ?stream=true the response is NDJSON:
+    an "extracted" line as soon as the first Gemini pass is done, then a "verified" line."""
+    limiter.check(request)
+    run = AnalyzeRun(request_id=uuid.uuid4().hex[:REQUEST_ID_CHARS], started=time.perf_counter(),
+                     text=(text or "").strip())
+    photos = [image for image in (images or []) if image and image.filename]
+    voice_note = audio if audio and audio.filename else None
+    run.media = await _collect_media_parts(photos, voice_note, run.text)
+    run.backup = _find_backup(run.media, run.text)
+
+    try:
+        run.extraction = await run.call(gemini_client.extract(run.media, run.text))
+    except GEMINI_ERRORS as error:
+        if not run.backup:
+            log.warning("extraction unavailable", extra={"request_id": run.request_id, "error": str(error)})
+            raise HTTPException(503, AI_UNAVAILABLE) from error
+        early = run.from_backup(f"extraction: {type(error).__name__}")
+        return _ndjson_response(_single_line({"phase": "verified", "data": early.model_dump()})) if stream else early
+
+    return _ndjson_response(run.phases()) if stream else await run.verified()
+
+
 @app.post("/api/handoff", response_model=HandoffResponse)
-async def handoff(request: Request, body: HandoffRequest):
+async def handoff(request: Request, body: HandoffRequest) -> HandoffResponse:
+    """Build the SBAR card, FHIR bundle and QR code from confirmed facts only."""
     limiter.check(request)
     result = build_handoff(body)
     log.info("handoff ok", extra={"triage": result.triage})
@@ -199,10 +252,12 @@ app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 
 @app.get("/")
-def index():
+def index() -> FileResponse:
+    """The single-page app."""
     return FileResponse(config.STATIC_DIR / "index.html")
 
 
 @app.get("/manifest.webmanifest")
-def manifest():
+def manifest() -> FileResponse:
+    """Web app manifest, served with its proper MIME type."""
     return FileResponse(config.STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
