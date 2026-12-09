@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import sys
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, demo_cache, gemini_client
@@ -31,6 +32,9 @@ STREAM_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 AI_UNAVAILABLE = "The AI service is unavailable right now. Please try again, or call 112 if this is an emergency."
 CHECK_FAILED = "The independent check failed. Please try again, or call 112 if this is an emergency."
 GEMINI_ERRORS = (GeminiUnavailableError, TimeoutError)
+VERSIONED_ASSETS = ("styles.css", "i18n.js", "app.js")
+ASSET_VERSION_CHARS = 10
+INDEX_CACHE_CONTROL = "no-cache"  # always revalidate the page, so new asset versions are picked up
 
 
 class JsonFormatter(logging.Formatter):
@@ -251,10 +255,28 @@ app.mount("/samples", StaticFiles(directory=config.SAMPLES_DIR), name="samples")
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 
+def _asset_version(name: str) -> str:
+    """A short hash of the file's content: it changes whenever the file does."""
+    content = (config.STATIC_DIR / name).read_bytes()
+    return hashlib.sha256(content).hexdigest()[:ASSET_VERSION_CHARS]
+
+
+def _versioned_index() -> str:
+    """index.html with ?v=<hash> on each script and stylesheet link (cache busting)."""
+    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    for name in VERSIONED_ASSETS:
+        path = f"/static/{name}"
+        html = html.replace(f'"{path}"', f'"{path}?v={_asset_version(name)}"')
+    return html
+
+
+INDEX_HTML = _versioned_index()
+
+
 @app.get("/")
-def index() -> FileResponse:
-    """The single-page app."""
-    return FileResponse(config.STATIC_DIR / "index.html")
+def index() -> HTMLResponse:
+    """The single-page app, with versioned asset links."""
+    return HTMLResponse(INDEX_HTML, headers={"Cache-Control": INDEX_CACHE_CONTROL})
 
 
 @app.get("/manifest.webmanifest")

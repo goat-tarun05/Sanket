@@ -100,7 +100,7 @@ English and Hindi interface (the choice is remembered), semantic HTML landmarks,
 | Code quality | Small modules with one job each (`app/`), typed Pydantic models, ruff and mypy clean, CI on every push |
 | Security | `app/security.py` (CSP, upload checks, rate limit), no storage, the API key only in the host's secret settings (never in code or the image), non-root container |
 | Efficiency | Photos resized to 1600 px and audio converted to 16 kHz mono in the browser before upload; low Gemini thinking level; rules data loaded once and cached; first look streamed before the audit finishes |
-| Testing | 131 pytest tests (rules, verifier verdicts, handoff and FHIR/LOINC, API, streaming, demo backup, upload checks, Hindi parity, front-end rules), run in GitHub Actions with strict ruff and mypy checks and a Docker smoke test |
+| Testing | 132 pytest tests (rules, verifier verdicts, handoff and FHIR/LOINC, API, streaming, demo backup, upload checks, Hindi parity, front-end rules), run in GitHub Actions with strict ruff and mypy checks and a Docker smoke test |
 | Accessibility | Keyboard and screen-reader support, status by icon + text + colour, Hindi interface, voice input, read-aloud |
 | Problem alignment | Messy voice, photo and text input → verified checklist, alert and handoff, with every fact checked before any action is suggested |
 
@@ -118,7 +118,7 @@ Open http://localhost:8080.
 pip install -r requirements-dev.txt
 ruff check .   # lint, including security checks
 mypy           # type check of app/
-pytest -q      # 131 tests; Gemini is faked, no key needed
+pytest -q      # 132 tests; Gemini is faked, no key needed
 ```
 The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, Gemini retry and fallback order, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
 

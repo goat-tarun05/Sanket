@@ -196,3 +196,13 @@ def test_rate_limiter_caps_tracked_addresses(monkeypatch):
         rl.check(request_from(f"8.8.8.{i}"))
     assert len(rl.hits) <= 11
     assert "8.8.8.29" in rl.hits   # the newest address is kept
+
+
+def test_index_links_versioned_assets_and_is_revalidated():
+    response = TestClient(main.app).get("/")
+    assert response.headers["cache-control"] == "no-cache"
+    for name in ("styles.css", "i18n.js", "app.js"):
+        version = main._asset_version(name)
+        assert len(version) == main.ASSET_VERSION_CHARS
+        assert f'"/static/{name}?v={version}"' in response.text
+    assert TestClient(main.app).get(f"/static/app.js?v={main._asset_version('app.js')}").status_code == 200
