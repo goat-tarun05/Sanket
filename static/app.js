@@ -1,5 +1,6 @@
 "use strict";
-/* Sanket front end: capture -> verify (human-in-the-loop) -> handoff. No frameworks. */
+/* Sanket front end: capture -> verify (human-in-the-loop) -> handoff. No frameworks.
+   All visible text goes through t() from i18n.js (English / Hindi). */
 
 const $ = (id) => document.getElementById(id);
 const MAX_IMAGES = 4;
@@ -12,6 +13,9 @@ const state = {
   decisions: {},     // itemId -> "keep" | "remove"
   choices: {},       // conflictId -> "a" | "b" | "unknown"
   handoff: null,
+  screen: "capture",
+  recLabel: "recStart",                 // i18n key for the record button
+  recStatus: { key: "recIdle", n: "" }, // i18n key + param for the status line
 };
 
 /* ---------- DOM helper: builds elements with textContent only (no HTML injection) ---------- */
@@ -37,10 +41,12 @@ function showError(msg) {
 }
 
 function goTo(step) {
-  ["capture", "verify", "handoff"].forEach((id, i) => {
+  state.screen = step;
+  const order = ["capture", "verify", "handoff"];
+  const idx = order.indexOf(step);
+  order.forEach((id, i) => {
     $(id).hidden = id !== step;
     const li = $(`step-${i + 1}`);
-    const idx = ["capture", "verify", "handoff"].indexOf(step);
     if (i === idx) li.setAttribute("aria-current", "step");
     else li.removeAttribute("aria-current");
     li.classList.toggle("done", i < idx);
@@ -87,13 +93,23 @@ async function toWav(blob) {
   return new Blob([buf], { type: "audio/wav" });
 }
 
-function setAudio(blob, label) {
+function setRecStatus(key, n = "") {
+  state.recStatus = { key, n };
+  $("rec-status").textContent = t(key, { n });
+}
+
+function setRecLabel(key) {
+  state.recLabel = key;
+  $("rec-label").textContent = t(key);
+}
+
+function setAudio(blob, statusKey = "recIdle", n = "") {
   state.audio = blob;
   const player = $("rec-player");
   if (player.src) URL.revokeObjectURL(player.src);
   player.src = blob ? URL.createObjectURL(blob) : "";
   player.hidden = !blob;
-  $("rec-status").textContent = blob ? label : "Up to 2 minutes.";
+  setRecStatus(blob ? statusKey : "recIdle", n);
 }
 
 /* ---------- Recording ---------- */
@@ -109,28 +125,28 @@ async function toggleRecording() {
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = async () => {
       clearInterval(recTimer);
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((tr) => tr.stop());
       btn.setAttribute("aria-pressed", "false");
-      $("rec-label").textContent = "Record again";
-      $("rec-status").textContent = "Processing recording…";
+      setRecLabel("recAgain");
+      setRecStatus("recProcessing");
       try {
         const wav = await toWav(new Blob(chunks, { type: recorder.mimeType }));
-        setAudio(wav, `Voice note ready (${Math.round((Date.now() - recStart) / 1000)} s).`);
+        setAudio(wav, "recReady", Math.round((Date.now() - recStart) / 1000));
       } catch {
-        $("rec-status").textContent = "Could not process the recording. Please try again or upload a file.";
+        setRecStatus("recFailed");
       }
     };
     recorder.start();
     recStart = Date.now();
     btn.setAttribute("aria-pressed", "true");
-    $("rec-label").textContent = "Stop recording";
+    setRecLabel("recStop");
     recTimer = setInterval(() => {
       const ms = Date.now() - recStart;
-      $("rec-status").textContent = `Recording… ${Math.floor(ms / 1000)} s`;
+      setRecStatus("recRunning", Math.floor(ms / 1000));
       if (ms >= MAX_RECORD_MS) recorder.stop();
     }, 1000);
   } catch {
-    $("rec-status").textContent = "Microphone not available. Allow microphone access, or upload an audio file.";
+    setRecStatus("micDenied");
   }
 }
 
@@ -140,18 +156,19 @@ function renderThumbs() {
   list.replaceChildren(...state.images.map((f, i) => {
     const url = URL.createObjectURL(f);
     return el("li", {},
-      el("img", { src: url, alt: `Photo ${i + 1}` }),
-      el("button", { type: "button", "aria-label": `Remove photo ${i + 1}`, onclick: () => { state.images.splice(i, 1); renderThumbs(); } }, "×"));
+      el("img", { src: url, alt: t("photoAlt", { n: i + 1 }) }),
+      el("button", { type: "button", "aria-label": t("photoRemove", { n: i + 1 }),
+                     onclick: () => { state.images.splice(i, 1); renderThumbs(); } }, "×"));
   }));
 }
 
 async function addImages(files) {
   showError("");
   for (const f of files) {
-    if (state.images.length >= MAX_IMAGES) { showError(`You can add up to ${MAX_IMAGES} photos.`); break; }
+    if (state.images.length >= MAX_IMAGES) { showError(t("photoMax", { n: MAX_IMAGES })); break; }
     if (!f.type.startsWith("image/")) continue;
     try { state.images.push(await compressImage(f)); }
-    catch { showError(`Could not read ${f.name}. Try a JPEG or PNG photo.`); }
+    catch { showError(t("photoBad", { n: f.name })); }
   }
   renderThumbs();
 }
@@ -182,9 +199,8 @@ async function loadSample() {
   $("free-text").value = text;
   if (c.audio) {
     const blob = await (await fetch(`/samples/${c.id}/${c.audio}`)).blob();
-    setAudio(await toWav(blob), "Sample voice note loaded.");
+    setAudio(await toWav(blob), "sampleVoice");
   } else setAudio(null);
-  $("rec-status").textContent = c.audio ? "Sample voice note loaded." : "Up to 2 minutes.";
 }
 
 /* ---------- Analyze ---------- */
@@ -192,7 +208,7 @@ async function analyze() {
   showError("");
   const text = $("free-text").value.trim();
   if (!state.images.length && !state.audio && !text) {
-    showError("Add a voice note, a photo or a message first.");
+    showError(t("needInput"));
     return;
   }
   const fd = new FormData();
@@ -203,15 +219,14 @@ async function analyze() {
   const btn = $("analyze-btn");
   btn.disabled = true;
   $("progress").hidden = false;
-  const steps = ["Reading photos and listening to the voice note…", "Extracting medicines, allergies and symptoms…",
-                 "Independent check: comparing every fact with your inputs…", "Running safety rules…"];
+  const steps = ["prog1", "prog2", "prog3", "prog4"];
   let s = 0;
-  $("progress-text").textContent = steps[0];
-  const ticker = setInterval(() => { s = Math.min(s + 1, steps.length - 1); $("progress-text").textContent = steps[s]; }, 6000);
+  $("progress-text").textContent = t(steps[0]);
+  const ticker = setInterval(() => { s = Math.min(s + 1, steps.length - 1); $("progress-text").textContent = t(steps[s]); }, 6000);
   try {
     const res = await fetch("/api/analyze", { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Analysis failed. Please try again.");
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : t("analyzeFailed"));
     state.analysis = data;
     state.decisions = {};
     state.choices = {};
@@ -219,7 +234,7 @@ async function analyze() {
     renderVerify();
     goTo("verify");
   } catch (e) {
-    showError(e.message || "Network problem. Please try again.");
+    showError(e.message || t("network"));
   } finally {
     clearInterval(ticker);
     btn.disabled = false;
@@ -232,59 +247,52 @@ function friendlySource(src) {
   if (!src) return "";
   const s = String(src).toLowerCase();
   const m = s.match(/image\s*:?\s*(\d+)/);
-  if (m) return `photo ${m[1]}`;
-  if (s.startsWith("audio")) return "voice note";
-  if (s.startsWith("text")) return "message";
+  if (m) return t("srcPhoto", { n: m[1] });
+  if (s.startsWith("audio")) return t("srcVoice");
+  if (s.startsWith("text")) return t("srcMessage");
   return src;
 }
 
-const STATUS_TEXT = {
-  verified: "✓ Verified", needs_confirmation: "! Please confirm",
-  unverified: "? Not found in inputs", conflict: "✕ Conflict",
-};
+const STATUS_KEY = { verified: "stVerified", needs_confirmation: "stConfirm", unverified: "stUnverified", conflict: "stConflict" };
 const GROUPS = [
-  ["patient", "Patient"], ["allergy", "Allergies"], ["medication", "Medicines"], ["condition", "Conditions"],
-  ["symptom", "Symptoms"], ["vital", "Vital signs"], ["missed", "Possibly missed"],
+  ["patient", "gPatient"], ["allergy", "gAllergy"], ["medication", "gMedication"], ["condition", "gCondition"],
+  ["symptom", "gSymptom"], ["vital", "gVital"], ["missed", "gMissed"],
 ];
-const TRIAGE_TEXT = {
-  RED: ["EMERGENCY", "Call 112 / 108 now. Review the checklist below."],
-  AMBER: ["URGENT", "See a doctor within hours. Do not ignore the warnings below."],
-  GREEN: ["NON-URGENT", "No emergency warning signs matched. If worried, call 112."],
-};
 
 function triageBanner(node, triage, prefix) {
   node.className = `triage ${triage}`;
-  const [title, msg] = TRIAGE_TEXT[triage];
-  node.replaceChildren(el("strong", {}, `${prefix}${title}`), el("span", {}, msg));
+  node.replaceChildren(el("strong", {}, `${prefix}${t(triage)}`), el("span", {}, t(`${triage}msg`)));
 }
 
 function decisionButtons(item) {
   const d = state.decisions[item.id];
-  const keepText = item.category === "missed" ? "Add it" : (item.status === "verified" ? "Keep" : "Yes, correct");
-  const removeText = item.category === "missed" ? "Dismiss" : "Remove";
-  const mk = (val, text) => el("button", {
+  const keepKey = item.category === "missed" ? "addIt" : (item.status === "verified" ? "keep" : "yesCorrect");
+  const removeKey = item.category === "missed" ? "dismiss" : "remove";
+  const mk = (val, key) => el("button", {
     type: "button", class: "btn small secondary choice", "aria-pressed": String(d === val),
     "data-focus": `${item.id}:${val}`,
-    "aria-label": `${text}: ${item.label}`,
+    "aria-label": `${t(key)}: ${item.label}`,
     onclick: () => { state.decisions[item.id] = val; renderVerify(); },
-  }, text);
-  return el("div", { class: "decide" }, mk("keep", keepText), mk("remove", removeText));
+  }, t(key));
+  return el("div", { class: "decide" }, mk("keep", keepKey), mk("remove", removeKey));
 }
 
 function renderItem(item) {
   const removed = state.decisions[item.id] === "remove";
+  const evidenceBits = [t("evidence")];
+  if (item.source) evidenceBits.push(`(${t("fromSrc", { n: friendlySource(item.source) })})`);
+  if (item.confidence != null) evidenceBits.push(`· ${t("confident", { n: Math.round(item.confidence * 100) })}`);
   return el("div", { class: `item ${item.status}${removed ? " removed" : ""}` },
     el("div", { class: "item-head" },
       el("p", { class: "item-title" }, item.label),
       el("span", {},
-        item.high_alert ? el("span", { class: "badge alert-flag" }, item.category === "allergy" ? "ALLERGY" : "HIGH-ALERT") : null,
+        item.high_alert ? el("span", { class: "badge alert-flag" }, t(item.category === "allergy" ? "badgeAllergy" : "badgeHighAlert")) : null,
         " ",
-        el("span", { class: `badge ${item.status}` }, STATUS_TEXT[item.status]))),
+        el("span", { class: `badge ${item.status}` }, t(STATUS_KEY[item.status])))),
     item.detail ? el("p", { class: "item-detail" }, item.detail) : null,
-    item.notes.length ? el("ul", { class: "notes" }, item.notes.map((n) => el("li", {}, n))) : null,
-    item.evidence_quote ? el("details", {},
-      el("summary", {}, `Evidence${item.source ? ` (from ${friendlySource(item.source)})` : ""}${item.confidence != null ? ` · ${Math.round(item.confidence * 100)}% confident` : ""}`),
-      el("blockquote", {}, item.evidence_quote)) : null,
+    item.notes.length ? el("ul", { class: "notes" }, item.notes.map((n) => el("li", {}, translateNote(n)))) : null,
+    item.evidence_quote ? el("details", {}, el("summary", {}, evidenceBits.join(" ")),
+                                         el("blockquote", {}, item.evidence_quote)) : null,
     decisionButtons(item));
 }
 
@@ -296,10 +304,10 @@ function renderConflict(c) {
     el("span", {}, text));
   return el("div", { class: "conflict-card" },
     el("fieldset", {},
-      el("legend", {}, `Conflict: ${c.field}. Which is correct?`),
-      opt("a", `${c.side_a}  (from ${friendlySource(c.side_a_source)})`),
-      opt("b", `${c.side_b}  (from ${friendlySource(c.side_b_source)})`),
-      opt("unknown", "Not sure: tell the doctor both")));
+      el("legend", {}, t("conflictLegend", { n: c.field })),
+      opt("a", `${c.side_a}  (${t("fromSrc", { n: friendlySource(c.side_a_source) })})`),
+      opt("b", `${c.side_b}  (${t("fromSrc", { n: friendlySource(c.side_b_source) })})`),
+      opt("unknown", t("notSure"))));
 }
 
 function pendingCount() {
@@ -320,38 +328,39 @@ function renderVerify() {
 
 function drawVerify() {
   const a = state.analysis;
-  triageBanner($("triage-banner"), a.safety.triage, "Preliminary: ");
-  $("summary").textContent = a.situation_summary;
+  const hi = LANG === "hi";
+  triageBanner($("triage-banner"), a.safety.triage, t("preliminary"));
+  const hiSummary = /[ऀ-ॿ]/.test(a.situation_summary_hi || "") ? a.situation_summary_hi : "";
+  $("summary").textContent = (hi && hiSummary) || a.situation_summary;
 
   const q = $("quality");
   const issues = [...a.input_quality_issues];
-  if (!a.verifier_ran) issues.push("The independent check could not run, so every item needs your confirmation.");
+  if (!a.verifier_ran) issues.push(t("verifierDown"));
   q.hidden = !issues.length;
   q.replaceChildren(...issues.map((i) => el("p", {}, i)));
 
   $("transcript-box").hidden = !a.transcript;
   $("transcript").textContent = a.transcript || "";
-  $("transcript-en").textContent = a.transcript_en ? `English: ${a.transcript_en}` : "";
+  $("transcript-en").textContent = a.transcript_en ? t("englishPrefix") + a.transcript_en : "";
 
   $("conflicts").replaceChildren(...a.conflicts.map(renderConflict));
-  $("items").replaceChildren(...GROUPS.map(([cat, title]) => {
+  $("items").replaceChildren(...GROUPS.map(([cat, key]) => {
     const list = a.items.filter((it) => it.category === cat);
     if (!list.length) return null;
-    return el("section", { class: "group", "aria-label": title }, el("h2", {}, title), list.map(renderItem));
+    return el("section", { class: "group", "aria-label": t(key) }, el("h2", {}, t(key)), list.map(renderItem));
   }).filter(Boolean));
 
   const s = a.safety;
   $("rules").replaceChildren(
     ...(s.fired_rules.length ? s.fired_rules.map((r) => el("div", { class: `rule ${r.level}` },
-      el("p", {}, el("strong", {}, `${r.level} · ${r.id}: ${r.name}`)),
-      el("p", { class: "hint" }, `Matched by ${r.matched_by}`))) : [el("p", {}, "No red-flag rules matched.")]));
+      el("p", {}, el("strong", {}, `${t(r.level)} · ${r.id}: ${(hi && r.name_hi) || r.name}`)),
+      el("p", { class: "hint" }, t("matchedBy", { n: r.matched_by })))) : [el("p", {}, t("noRules"))]));
   $("interactions").replaceChildren(...s.interactions.map((h) => el("div", { class: `inter ${h.severity}` },
     el("p", {}, el("strong", {}, `${h.severity.toUpperCase()}: ${h.drugs.join(" + ")}`)),
-    el("p", {}, h.effect), el("p", {}, h.advice))));
+    el("p", {}, h.effect), el("p", {}, (hi && h.advice_hi) || h.advice))));
 
   const n = pendingCount();
-  $("pending").textContent = n ? `${n} item${n > 1 ? "s" : ""} still need${n > 1 ? "" : "s"} your decision.`
-                               : "All items checked. You can generate the handoff.";
+  $("pending").textContent = n === 0 ? t("allChecked") : (n === 1 ? t("pendingOne") : t("pendingMany", { n }));
   $("handoff-btn").disabled = n > 0;
 }
 
@@ -395,7 +404,7 @@ async function generateHandoff() {
       body: JSON.stringify(buildHandoffRequest()),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not build the handoff.");
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : t("handoffFailed"));
     state.handoff = data;
     renderHandoff();
     goTo("handoff");
@@ -408,26 +417,48 @@ async function generateHandoff() {
 
 function renderHandoff() {
   const h = state.handoff;
+  const hi = LANG === "hi";
+
+  // Family checklist in the chosen language (Hindi mode only; in English the SBAR "R" section covers it).
+  const family = $("family");
+  family.hidden = !hi;
+  if (hi) {
+    family.replaceChildren(el("h2", {}, t("familyTitle")),
+      el("ol", {}, (h.safety.checklist_hi.length ? h.safety.checklist_hi : h.sbar.recommendation).map((l) => el("li", {}, l))));
+  }
+
   const banner = el("div", { class: "triage", role: "status" });
   triageBanner(banner, h.triage, "");
-  const section = (key, title) => [el("h2", {}, title), el("ul", {}, h.sbar[key].map((l) => el("li", {}, l)))];
-  $("sbar").replaceChildren(
+  const section = (key, title) => [el("h2", {}, title), el("ul", { lang: "en" }, h.sbar[key].map((l) => el("li", {}, l)))];
+  $("sbar").replaceChildren(...[
     banner,
-    el("p", { class: "meta" }, `Generated ${new Date(h.generated_at).toLocaleString()} · only items confirmed by you`),
-    ...section("situation", "S · Situation"), ...section("background", "B · Background"),
-    ...section("assessment", "A · Assessment"), ...section("recommendation", "R · Recommendation"),
-    el("p", { class: "meta" }, "Decision support only. Not a medical diagnosis."));
+    hi ? el("p", { class: "doctor-label" }, t("doctorTitle")) : null,
+    el("p", { class: "meta" }, t("generated", { n: new Date(h.generated_at).toLocaleString(hi ? "hi-IN" : "en-IN") })),
+    ...section("situation", t("sbarS")), ...section("background", t("sbarB")),
+    ...section("assessment", t("sbarA")), ...section("recommendation", t("sbarR")),
+    el("p", { class: "meta" }, t("disclaimerShort")),
+  ].filter(Boolean));
   const svg = new DOMParser().parseFromString(h.qr_svg, "image/svg+xml").documentElement;
   $("qr").replaceChildren(document.importNode(svg, true));
+}
+
+function pickVoice(langPrefix) {
+  const voices = speechSynthesis.getVoices();
+  return voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) || null;
 }
 
 function speakHandoff() {
   if (!("speechSynthesis" in window)) return;
   const h = state.handoff;
   speechSynthesis.cancel();
-  const text = [`Triage ${h.triage}.`, ...h.sbar.situation, ...h.sbar.recommendation].join(". ");
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-IN";
+  const hi = LANG === "hi";
+  const lines = hi
+    ? [t("speakTriage", { n: t(h.triage) }), ...h.safety.checklist_hi]
+    : [t("speakTriage", { n: h.triage }), ...h.sbar.situation, ...h.sbar.recommendation];
+  const u = new SpeechSynthesisUtterance(lines.join(". "));
+  u.lang = hi ? "hi-IN" : "en-IN";
+  const voice = pickVoice(hi ? "hi" : "en-in") || (hi ? null : pickVoice("en"));
+  if (voice) u.voice = voice;
   u.rate = 0.95;
   speechSynthesis.speak(u);
 }
@@ -449,15 +480,34 @@ function restart() {
   goTo("capture");
 }
 
+/* ---------- Language ---------- */
+function refreshLanguage() {
+  applyStaticText();
+  setRecLabel(state.recLabel);
+  setRecStatus(state.recStatus.key, state.recStatus.n);
+  renderThumbs();
+  if (state.analysis) renderVerify();
+  if (state.handoff) renderHandoff();
+}
+
+function toggleLanguage() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  setLang(LANG === "hi" ? "en" : "hi");
+  refreshLanguage();
+  $("lang-btn").focus();
+}
+
 /* ---------- Wire up ---------- */
 document.addEventListener("DOMContentLoaded", () => {
+  refreshLanguage();
+  $("lang-btn").addEventListener("click", toggleLanguage);
   $("rec-btn").addEventListener("click", toggleRecording);
   $("audio-file").addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    $("rec-status").textContent = "Processing audio…";
-    try { setAudio(await toWav(f), `Audio file ready: ${f.name}`); }
-    catch { $("rec-status").textContent = "Could not read that audio file."; }
+    setRecStatus("audioProcessing");
+    try { setAudio(await toWav(f), "audioReady", f.name); }
+    catch { setRecStatus("audioFailed"); }
   });
   $("image-btn").addEventListener("click", () => $("image-file").click());
   $("image-file").addEventListener("change", (e) => { addImages([...e.target.files]); e.target.value = ""; });
@@ -469,5 +519,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("print-btn").addEventListener("click", () => window.print());
   $("fhir-btn").addEventListener("click", downloadFhir);
   $("restart-btn").addEventListener("click", restart);
+  if ("speechSynthesis" in window) speechSynthesis.getVoices(); // warm up the voice list
   loadSampleList();
 });

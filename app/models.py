@@ -80,6 +80,9 @@ class GxExtraction(BaseModel):
     vitals: list[GxVital]
     conflicts: list[GxConflict]
     situation_summary: str
+    situation_summary_hi: str = Field(description=(
+        "The same summary translated into simple Hindi written ONLY in Devanagari script "
+        "(e.g. 'मरीज़ को 3 दिन से बुखार है'), never Roman/Hinglish. Medicine names may stay in English."))
 
 
 # ---------- Gemini verification schema ----------
@@ -140,8 +143,10 @@ class Conflict(BaseModel):
 class FiredRule(BaseModel):
     id: str
     name: str
+    name_hi: str = ""
     level: Triage
     actions: list[str]
+    actions_hi: list[str] = Field(default_factory=list)
     matched_by: str
 
 
@@ -151,6 +156,7 @@ class InteractionHit(BaseModel):
     drugs: list[str]
     effect: str
     advice: str
+    advice_hi: str = ""
 
 
 class SafetyReport(BaseModel):
@@ -158,6 +164,7 @@ class SafetyReport(BaseModel):
     fired_rules: list[FiredRule]
     interactions: list[InteractionHit]
     checklist: list[str]
+    checklist_hi: list[str] = Field(default_factory=list)
 
 
 class AnalyzeResponse(BaseModel):
@@ -165,6 +172,7 @@ class AnalyzeResponse(BaseModel):
     transcript: Optional[str]
     transcript_en: Optional[str]
     situation_summary: str
+    situation_summary_hi: str = ""
     input_quality_issues: list[str]
     reliability: Literal["high", "medium", "low"]
     items: list[ReviewItem]

@@ -1,0 +1,176 @@
+"use strict";
+/* UI text in English and Hindi. t("key", {n: 3}) fills {n}. Medical handoff for the doctor stays in English. */
+
+const I18N = {
+  en: {
+    skip: "Skip to main content",
+    tagline: "Chaos in. Clarity out.",
+    call112: "Call 112",
+    call112Aria: "Call 112, India emergency number",
+    langBtn: "हिंदी",
+    langAria: "हिंदी में बदलें (switch to Hindi)",
+    stepCapture: "Capture", stepVerify: "Verify", stepHandoff: "Handoff",
+    captureTitle: "What's happening?",
+    captureLead: "Add anything you have: a voice note, photos of prescriptions or reports, or a message. Any language is fine. Sanket organises it, checks it, and prepares a handoff for the doctor.",
+    demoLabel: "Try a demo case", demoPlaceholder: "Choose a sample…", demoLoad: "Load",
+    demoHint: "Demo cases use fictional patients and watermarked documents.",
+    voiceTitle: "Voice note", recStart: "Start recording", recStop: "Stop recording", recAgain: "Record again",
+    recIdle: "Up to 2 minutes.", recProcessing: "Processing recording…", recReady: "Voice note ready ({n} s).",
+    recFailed: "Could not process the recording. Please try again or upload a file.",
+    recRunning: "Recording… {n} s", micDenied: "Microphone not available. Allow microphone access, or upload an audio file.",
+    audioUpload: "…or upload an audio file", audioProcessing: "Processing audio…", audioReady: "Audio file ready: {n}",
+    audioFailed: "Could not read that audio file.", sampleVoice: "Sample voice note loaded.",
+    photosTitle: "Photos", photosAdd: "Add photos (max 4)", photosChoose: "Choose photos", photosSelected: "Selected photos",
+    photoAlt: "Photo {n}", photoRemove: "Remove photo {n}", photoMax: "You can add up to {n} photos.",
+    photoBad: "Could not read {n}. Try a JPEG or PNG photo.",
+    messageTitle: "Message or notes",
+    messagePlaceholder: "e.g. Papa fell in the bathroom, hit his head, takes a blood thinner…",
+    analyze: "Analyze and verify", needInput: "Add a voice note, a photo or a message first.",
+    prog1: "Reading photos and listening to the voice note…", prog2: "Extracting medicines, allergies and symptoms…",
+    prog3: "Independent check: comparing every fact with your inputs…", prog4: "Running safety rules…",
+    analyzeFailed: "Analysis failed. Please try again.", network: "Network problem. Please try again.",
+    verifyTitle: "Check before acting", heard: "What Sanket heard", englishPrefix: "English: ",
+    legendAria: "Status legend",
+    stVerified: "✓ Verified", stConfirm: "! Please confirm", stUnverified: "? Not found in inputs", stConflict: "✕ Conflict",
+    safetyTitle: "Safety checks", safetyHint: "(rules engine, not AI)",
+    back: "Back", generate: "Generate handoff",
+    preliminary: "Preliminary: ",
+    RED: "EMERGENCY", AMBER: "URGENT", GREEN: "NON-URGENT",
+    REDmsg: "Call 112 / 108 now. Review the checklist below.",
+    AMBERmsg: "See a doctor within hours. Do not ignore the warnings below.",
+    GREENmsg: "No emergency warning signs matched. If worried, call 112.",
+    gPatient: "Patient", gAllergy: "Allergies", gMedication: "Medicines", gCondition: "Conditions",
+    gSymptom: "Symptoms", gVital: "Vital signs", gMissed: "Possibly missed",
+    keep: "Keep", yesCorrect: "Yes, correct", remove: "Remove", addIt: "Add it", dismiss: "Dismiss",
+    badgeAllergy: "ALLERGY", badgeHighAlert: "HIGH-ALERT",
+    evidence: "Evidence", fromSrc: "from {n}", confident: "{n}% confident",
+    srcPhoto: "photo {n}", srcVoice: "voice note", srcMessage: "message",
+    conflictLegend: "Conflict: {n}. Which is correct?", notSure: "Not sure: tell the doctor both",
+    noRules: "No red-flag rules matched.", matchedBy: "Matched by {n}",
+    pendingOne: "1 item still needs your decision.", pendingMany: "{n} items still need your decision.",
+    allChecked: "All items checked. You can generate the handoff.",
+    verifierDown: "The independent check could not run, so every item needs your confirmation.",
+    handoffFailed: "Could not build the handoff.",
+    handoffTitle: "Emergency handoff", sbarAria: "SBAR handoff card",
+    familyTitle: "What to do now",
+    doctorTitle: "For the doctor",
+    generated: "Generated {n} · only items confirmed by you",
+    sbarS: "S · Situation", sbarB: "B · Background", sbarA: "A · Assessment", sbarR: "R · Recommendation",
+    disclaimerShort: "Decision support only. Not a medical diagnosis.",
+    speak: "Read aloud", print: "Print", fhir: "Download FHIR record", hospitals: "Nearest hospitals",
+    ambulance: "Call ambulance 108", qrTitle: "Show this at the hospital desk",
+    qrAria: "QR code containing the handoff summary", restart: "Start a new case",
+    footerStrong: "Decision support only. Not a medical diagnosis.",
+    footerRest: " In an emergency call 112 (ambulance 108). Nothing you add is stored on our servers.",
+    speakTriage: "Triage {n}.",
+  },
+  hi: {
+    skip: "मुख्य सामग्री पर जाएँ",
+    tagline: "उलझन से साफ़ कदम तक।",
+    call112: "112 पर कॉल",
+    call112Aria: "112 पर कॉल करें, भारत का इमरजेंसी नंबर",
+    langBtn: "English",
+    langAria: "Switch to English (अंग्रेज़ी में बदलें)",
+    stepCapture: "जानकारी", stepVerify: "जाँच", stepHandoff: "हैंडऑफ़",
+    captureTitle: "क्या हुआ है?",
+    captureLead: "जो कुछ भी आपके पास है, जोड़ें: वॉइस नोट, पर्चे या रिपोर्ट की फ़ोटो, या मैसेज। किसी भी भाषा में चलेगा। Sanket इसे व्यवस्थित करता है, जाँचता है, और डॉक्टर के लिए हैंडऑफ़ तैयार करता है।",
+    demoLabel: "डेमो केस आज़माएँ", demoPlaceholder: "एक सैंपल चुनें…", demoLoad: "लोड",
+    demoHint: "डेमो केस में काल्पनिक मरीज़ और वॉटरमार्क वाले दस्तावेज़ हैं।",
+    voiceTitle: "वॉइस नोट", recStart: "रिकॉर्डिंग शुरू करें", recStop: "रिकॉर्डिंग रोकें", recAgain: "फिर से रिकॉर्ड करें",
+    recIdle: "2 मिनट तक।", recProcessing: "रिकॉर्डिंग तैयार हो रही है…", recReady: "वॉइस नोट तैयार ({n} सेकंड)।",
+    recFailed: "रिकॉर्डिंग नहीं हो सकी। फिर से कोशिश करें या फ़ाइल अपलोड करें।",
+    recRunning: "रिकॉर्डिंग… {n} सेकंड", micDenied: "माइक्रोफ़ोन उपलब्ध नहीं है। माइक की अनुमति दें, या ऑडियो फ़ाइल अपलोड करें।",
+    audioUpload: "…या ऑडियो फ़ाइल अपलोड करें", audioProcessing: "ऑडियो तैयार हो रहा है…", audioReady: "ऑडियो फ़ाइल तैयार: {n}",
+    audioFailed: "यह ऑडियो फ़ाइल पढ़ी नहीं जा सकी।", sampleVoice: "सैंपल वॉइस नोट लोड हो गया।",
+    photosTitle: "फ़ोटो", photosAdd: "फ़ोटो जोड़ें (अधिकतम 4)", photosChoose: "फ़ोटो चुनें", photosSelected: "चुनी गई फ़ोटो",
+    photoAlt: "फ़ोटो {n}", photoRemove: "फ़ोटो {n} हटाएँ", photoMax: "आप अधिकतम {n} फ़ोटो जोड़ सकते हैं।",
+    photoBad: "{n} पढ़ी नहीं जा सकी। JPEG या PNG फ़ोटो आज़माएँ।",
+    messageTitle: "मैसेज या नोट्स",
+    messagePlaceholder: "जैसे: पापा बाथरूम में गिर गए, सिर पर चोट लगी, खून पतला करने की दवा लेते हैं…",
+    analyze: "जाँचें और सत्यापित करें", needInput: "पहले वॉइस नोट, फ़ोटो या मैसेज जोड़ें।",
+    prog1: "फ़ोटो पढ़ रहे हैं और वॉइस नोट सुन रहे हैं…", prog2: "दवाएँ, एलर्जी और लक्षण निकाल रहे हैं…",
+    prog3: "स्वतंत्र जाँच: हर जानकारी को आपके इनपुट से मिला रहे हैं…", prog4: "सुरक्षा नियम चला रहे हैं…",
+    analyzeFailed: "जाँच नहीं हो सकी। फिर से कोशिश करें।", network: "नेटवर्क की समस्या। फिर से कोशिश करें।",
+    verifyTitle: "कदम उठाने से पहले जाँचें", heard: "Sanket ने क्या सुना", englishPrefix: "अंग्रेज़ी में: ",
+    legendAria: "स्थिति के निशान",
+    stVerified: "✓ सत्यापित", stConfirm: "! कृपया पुष्टि करें", stUnverified: "? इनपुट में नहीं मिला", stConflict: "✕ विरोधाभास",
+    safetyTitle: "सुरक्षा जाँच", safetyHint: "(नियमों से, AI से नहीं)",
+    back: "वापस", generate: "हैंडऑफ़ बनाएँ",
+    preliminary: "शुरुआती आकलन: ",
+    RED: "इमरजेंसी", AMBER: "जल्दी दिखाएँ", GREEN: "इमरजेंसी नहीं",
+    REDmsg: "अभी 112 / 108 पर कॉल करें। नीचे दी गई सूची देखें।",
+    AMBERmsg: "कुछ घंटों में डॉक्टर को दिखाएँ। नीचे दी गई चेतावनियों को नज़रअंदाज़ न करें।",
+    GREENmsg: "कोई इमरजेंसी संकेत नहीं मिला। चिंता हो तो 112 पर कॉल करें।",
+    gPatient: "मरीज़", gAllergy: "एलर्जी", gMedication: "दवाएँ", gCondition: "बीमारियाँ",
+    gSymptom: "लक्षण", gVital: "वाइटल साइन", gMissed: "शायद छूट गया",
+    keep: "रखें", yesCorrect: "हाँ, सही है", remove: "हटाएँ", addIt: "जोड़ें", dismiss: "छोड़ें",
+    badgeAllergy: "एलर्जी", badgeHighAlert: "हाई-अलर्ट दवा",
+    evidence: "सबूत", fromSrc: "{n} से", confident: "{n}% भरोसा",
+    srcPhoto: "फ़ोटो {n}", srcVoice: "वॉइस नोट", srcMessage: "मैसेज",
+    conflictLegend: "विरोधाभास: {n}। कौन सा सही है?", notSure: "पक्का नहीं: डॉक्टर को दोनों बताएँ",
+    noRules: "कोई खतरे का नियम लागू नहीं हुआ।", matchedBy: "मिलान: {n}",
+    pendingOne: "1 चीज़ पर अभी आपका फ़ैसला बाकी है।", pendingMany: "{n} चीज़ों पर अभी आपका फ़ैसला बाकी है।",
+    allChecked: "सब जाँच लिया गया। अब आप हैंडऑफ़ बना सकते हैं।",
+    verifierDown: "स्वतंत्र जाँच नहीं चल सकी, इसलिए हर चीज़ की पुष्टि आपको करनी होगी।",
+    handoffFailed: "हैंडऑफ़ नहीं बन सका।",
+    handoffTitle: "इमरजेंसी हैंडऑफ़", sbarAria: "SBAR हैंडऑफ़ कार्ड",
+    familyTitle: "अभी क्या करें",
+    doctorTitle: "डॉक्टर के लिए (अंग्रेज़ी में)",
+    generated: "{n} पर बना · सिर्फ़ आपकी पुष्टि की गई जानकारी",
+    sbarS: "S · स्थिति", sbarB: "B · पृष्ठभूमि", sbarA: "A · आकलन", sbarR: "R · सुझाव",
+    disclaimerShort: "सिर्फ़ निर्णय में मदद के लिए। यह मेडिकल डायग्नोसिस नहीं है।",
+    speak: "पढ़कर सुनाएँ", print: "प्रिंट करें", fhir: "FHIR रिकॉर्ड डाउनलोड करें", hospitals: "नज़दीकी अस्पताल",
+    ambulance: "एम्बुलेंस 108 पर कॉल", qrTitle: "अस्पताल के काउंटर पर यह दिखाएँ",
+    qrAria: "हैंडऑफ़ सारांश वाला QR कोड", restart: "नया केस शुरू करें",
+    footerStrong: "सिर्फ़ निर्णय में मदद के लिए। यह मेडिकल डायग्नोसिस नहीं है।",
+    footerRest: " इमरजेंसी में 112 (एम्बुलेंस 108) पर कॉल करें। आपकी कोई जानकारी हमारे सर्वर पर सेव नहीं होती।",
+    speakTriage: "स्थिति: {n}।",
+  },
+};
+
+/* Fixed notes produced by the server's verifier, matched by their English start. */
+const NOTE_HI = [
+  ["Independent check unavailable", "स्वतंत्र जाँच उपलब्ध नहीं। कृपया पुष्टि करें।"],
+  ["Low confidence", (n) => n.replace("Low confidence", "कम भरोसा")],
+  ["Evidence quote not found", "सबूत का वाक्य स्रोत में हूबहू नहीं मिला।"],
+  ["Not checked by the auditor", "जाँचकर्ता ने इसे नहीं जाँचा।"],
+  ["Auditor could not find this", (n) => "जाँचकर्ता को यह इनपुट में नहीं मिला: " + n.split(": ").slice(1).join(": ")],
+  ["Auditor found a contradiction", (n) => "जाँचकर्ता को विरोधाभास मिला: " + n.split(": ").slice(1).join(": ")],
+  ["Auditor:", (n) => "जाँचकर्ता: " + n.slice("Auditor:".length).trim()],
+  ["Not in Sanket's drug dictionary", "यह दवा Sanket की दवा-सूची में नहीं है। स्ट्रिप पर नाम जाँचें।"],
+  ["Closest dictionary match", (n) => n.replace("Closest dictionary match:", "सबसे नज़दीकी दवा:")],
+  ["From an older document", "पुराने दस्तावेज़ से। क्या यह दवा अभी भी चल रही है?"],
+  ["The auditor thinks", "जाँचकर्ता के अनुसार पहली बार में यह छूट गया था। सही हो तो जोड़ें।"],
+];
+
+let LANG = (() => {
+  try { const saved = localStorage.getItem("sanket-lang"); if (saved === "hi" || saved === "en") return saved; } catch { /* private mode */ }
+  return (navigator.language || "").toLowerCase().startsWith("hi") ? "hi" : "en";
+})();
+
+function t(key, params = {}) {
+  const s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
+  return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? ""));
+}
+
+function translateNote(note) {
+  if (LANG !== "hi") return note;
+  for (const [prefix, hi] of NOTE_HI) {
+    if (note.startsWith(prefix)) return typeof hi === "function" ? hi(note) : hi;
+  }
+  return note;
+}
+
+/* Static text in index.html: data-i18n (text), data-i18n-placeholder, data-i18n-aria (aria-label). */
+function applyStaticText() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((n) => { n.placeholder = t(n.dataset.i18nPlaceholder); });
+  document.querySelectorAll("[data-i18n-aria]").forEach((n) => { n.setAttribute("aria-label", t(n.dataset.i18nAria)); });
+}
+
+function setLang(lang) {
+  LANG = lang;
+  try { localStorage.setItem("sanket-lang", lang); } catch { /* private mode */ }
+  applyStaticText();
+}

@@ -128,6 +128,19 @@ def test_rules_only_raise_triage():
 def test_green_default_has_safety_net_message():
     rep = report(symptoms=["mild cough"])
     assert rep.triage == "GREEN" and any("112" in c for c in rep.checklist)
+    assert any("112" in c for c in rep.checklist_hi)
+
+
+def test_every_rule_has_matching_hindi_actions():
+    rules = json.loads((DATA_DIR / "red_flags.json").read_text(encoding="utf-8"))["rules"]
+    for r in rules:
+        assert r["name_hi"] and len(r["actions_hi"]) == len(r["actions"]), r["id"]
+
+
+def test_hindi_checklist_lines_up_with_english():
+    rep = report(meds=[("Uniwarfin", None), ("Combiflam", None)], symptoms=["head injury"])
+    assert len(rep.checklist_hi) == len(rep.checklist)
+    assert all(any("ऀ" <= ch <= "ॿ" for ch in line) for line in rep.checklist_hi)
 
 
 @pytest.mark.parametrize("case", ["case1_fall_on_blood_thinner", "case2_allergy_conflict", "case3_confused_diabetic"])

@@ -18,7 +18,7 @@ Rules:
 7. **Vitals:** extract only numbers that are explicitly given (blood sugar, BP, temperature, SpO2).
 8. **Transcript:** put a faithful transcript of any audio in `audio_transcript` (Roman script) and an English translation in `audio_translation_en`.
 9. **Unreadable input:** if an image is not medical, or is too blurry to read, say so in `input_quality_issues`. Do not guess its content.
-10. **Language:** set `detected_language` and write all free-text fields meant for the user in simple English (short sentences, a reading level of about class 6).
+10. **Language:** set `detected_language` and write all free-text fields meant for the user in simple English (short sentences, a reading level of about class 6). Also write `situation_summary_hi`: the same summary in simple Hindi written in Devanagari script only (never Roman/Hinglish, even if the inputs are Hinglish), keeping medicine names in English. `situation_summary` itself must always be in English.
 11. Never output personal identifiers beyond name, age and sex (no phone numbers, addresses or ID numbers), even if they are visible.
 
 Output must be valid JSON matching the schema and nothing else.

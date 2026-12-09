@@ -127,7 +127,9 @@ def find_interactions(meds: list[MedFacts]) -> list[InteractionHit]:
                 seen.add(key)
                 hits.append(InteractionHit(id=pair["id"], severity=pair["severity"],
                                            drugs=[x.label, y.label], effect=pair["effect"],
-                                           advice=pair["advice"]))
+                                           advice=pair["advice"],
+                                           advice_hi=f"दवाओं का खतरनाक मेल: {x.label} + {y.label}। "
+                                                     "डॉक्टर को ज़रूर बताएँ।"))
     return hits
 
 
@@ -155,7 +157,8 @@ def find_allergy_clashes(allergies: Iterable[str], meds: list[MedFacts]) -> list
                     hits.append(InteractionHit(
                         id=f"ALLERGY-{entry['allergy'].upper()}", severity=entry["severity"],
                         drugs=[f"allergy: {substance}", m.label], effect=entry["message"],
-                        advice=f"Do not take {m.label} until a doctor confirms."))
+                        advice=f"Do not take {m.label} until a doctor confirms.",
+                        advice_hi=f"डॉक्टर के कन्फ़र्म करने तक {m.label} न लें (एलर्जी: {substance})।"))
     return hits
 
 
@@ -208,8 +211,7 @@ def evaluate_rules(symptoms: list[str], classes: set, age_years: Optional[float]
     for r in knowledge().rules:
         if r.get("special"):
             if allergy_clash and r["id"] == "R25":
-                fired.append(FiredRule(id=r["id"], name=r["name"], level=r["level"],
-                                       actions=r["actions"], matched_by="allergy check"))
+                fired.append(_fired(r, "allergy check"))
             continue
         if r.get("requires_classes_any") and not classes & set(r["requires_classes_any"]):
             continue
@@ -234,9 +236,13 @@ def evaluate_rules(symptoms: list[str], classes: set, age_years: Optional[float]
             if kw:
                 matched_by = f'keyword "{kw}"'
         if matched_by:
-            fired.append(FiredRule(id=r["id"], name=r["name"], level=r["level"],
-                                   actions=r["actions"], matched_by=matched_by))
+            fired.append(_fired(r, matched_by))
     return fired
+
+
+def _fired(r: dict, matched_by: str) -> FiredRule:
+    return FiredRule(id=r["id"], name=r["name"], name_hi=r.get("name_hi", ""), level=r["level"],
+                     actions=r["actions"], actions_hi=r.get("actions_hi", []), matched_by=matched_by)
 
 
 def build_report(*, meds: list[tuple[str, Optional[str]]], allergies: list[str], symptoms: list[str],
@@ -257,17 +263,21 @@ def build_report(*, meds: list[tuple[str, Optional[str]]], allergies: list[str],
 
     all_hits = sorted(clashes + interactions, key=lambda h: SEVERITY_ORDER[h.severity])
     checklist: list[str] = []
+    checklist_hi: list[str] = []
 
-    def add(item: str):
+    def add(item: str, item_hi: str):
         if item not in checklist:
             checklist.append(item)
+            checklist_hi.append(item_hi or item)
 
     for f in sorted(fired, key=lambda f: -LEVEL_ORDER[f.level]):
-        for a in f.actions:
-            add(a)
+        for i, a in enumerate(f.actions):
+            add(a, f.actions_hi[i] if i < len(f.actions_hi) else "")
     for h in all_hits:
         if h.severity in ("critical", "high"):
-            add(h.advice)
+            add(h.advice, h.advice_hi)
     if triage == "GREEN":
-        add("No emergency warning signs matched. If you are worried or anything gets worse, call 112.")
-    return SafetyReport(triage=triage, fired_rules=fired, interactions=all_hits, checklist=checklist)
+        add("No emergency warning signs matched. If you are worried or anything gets worse, call 112.",
+            "कोई इमरजेंसी संकेत नहीं मिला। चिंता हो या हालत बिगड़े तो 112 पर कॉल करें।")
+    return SafetyReport(triage=triage, fired_rules=fired, interactions=all_hits,
+                        checklist=checklist, checklist_hi=checklist_hi)

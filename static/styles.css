@@ -41,6 +41,17 @@ a { color: var(--blue); }
 .brand { display: flex; gap: .6rem; align-items: center; }
 .brand-name { margin: 0; font-weight: 800; font-size: 1.25rem; letter-spacing: .02em; }
 .brand-tag { margin: 0; font-size: .8rem; opacity: .85; }
+.top-actions { display: flex; gap: .5rem; align-items: center; }
+.lang {
+  background: transparent; color: #fff; border: 2px solid #fff; border-radius: 999px; font: inherit;
+  font-weight: 700; padding: .4rem .8rem; min-height: 44px; cursor: pointer;
+}
+.lang:hover { background: rgba(255,255,255,.15); }
+.lang:focus-visible { outline: 3px solid #ffd54f; outline-offset: 2px; }
+.steps li b { font-weight: inherit; }
+.family { border-left: 6px solid var(--red); }
+.family ol { padding-left: 1.4rem; margin: .4rem 0 0; font-size: 1.1rem; line-height: 1.6; }
+.doctor-label { font-weight: 700; margin: .6rem 0 0; }
 .call {
   background: #fff; color: var(--red); font-weight: 800; text-decoration: none;
   padding: .5rem .9rem; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center;

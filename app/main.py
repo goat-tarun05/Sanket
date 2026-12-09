@@ -117,6 +117,7 @@ async def analyze(
         detected_language=extraction.detected_language,
         transcript=extraction.audio_transcript, transcript_en=extraction.audio_translation_en,
         situation_summary=extraction.situation_summary,
+        situation_summary_hi=extraction.situation_summary_hi,
         input_quality_issues=extraction.input_quality_issues,
         reliability=verification.overall_reliability if verification else "low",
         items=items, conflicts=conflicts, safety=safety, raw_text=raw_text,

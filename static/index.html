@@ -9,101 +9,105 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/i18n.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to main content</a>
+  <a class="skip" href="#main" data-i18n="skip">Skip to main content</a>
   <header class="topbar">
     <div class="brand">
       <img src="/static/icon.svg" alt="" width="36" height="36">
       <div>
         <p class="brand-name">Sanket</p>
-        <p class="brand-tag">Chaos in. Clarity out.</p>
+        <p class="brand-tag" data-i18n="tagline">Chaos in. Clarity out.</p>
       </div>
     </div>
-    <a class="call" href="tel:112" aria-label="Call 112, India emergency number">Call 112</a>
+    <div class="top-actions">
+      <button type="button" id="lang-btn" class="lang" data-i18n="langBtn" data-i18n-aria="langAria">हिंदी</button>
+      <a class="call" href="tel:112" data-i18n="call112" data-i18n-aria="call112Aria">Call 112</a>
+    </div>
   </header>
 
   <nav aria-label="Progress" class="steps">
     <ol>
-      <li id="step-1" aria-current="step"><span>1</span> Capture</li>
-      <li id="step-2"><span>2</span> Verify</li>
-      <li id="step-3"><span>3</span> Handoff</li>
+      <li id="step-1" aria-current="step"><span>1</span> <b data-i18n="stepCapture">Capture</b></li>
+      <li id="step-2"><span>2</span> <b data-i18n="stepVerify">Verify</b></li>
+      <li id="step-3"><span>3</span> <b data-i18n="stepHandoff">Handoff</b></li>
     </ol>
   </nav>
 
   <main id="main" tabindex="-1">
     <!-- ============ 1. CAPTURE ============ -->
     <section id="capture" aria-labelledby="capture-title">
-      <h1 id="capture-title" tabindex="-1">What's happening?</h1>
-      <p class="lead">Add anything you have: a voice note, photos of prescriptions or reports, or a message. Any language is fine. Sanket organises it, checks it, and prepares a handoff for the doctor.</p>
+      <h1 id="capture-title" tabindex="-1" data-i18n="captureTitle">What's happening?</h1>
+      <p class="lead" data-i18n="captureLead">Add anything you have: a voice note, photos of prescriptions or reports, or a message.</p>
 
       <div class="card sample">
-        <label for="sample-select">Try a demo case</label>
+        <label for="sample-select" data-i18n="demoLabel">Try a demo case</label>
         <div class="row">
-          <select id="sample-select"><option value="">Choose a sample…</option></select>
-          <button type="button" id="sample-load" class="btn secondary">Load</button>
+          <select id="sample-select"><option value="" data-i18n="demoPlaceholder">Choose a sample…</option></select>
+          <button type="button" id="sample-load" class="btn secondary" data-i18n="demoLoad">Load</button>
         </div>
-        <p class="hint">Demo cases use fictional patients and watermarked documents.</p>
+        <p class="hint" data-i18n="demoHint">Demo cases use fictional patients and watermarked documents.</p>
       </div>
 
       <div class="grid">
         <div class="card">
-          <h2>Voice note</h2>
+          <h2 data-i18n="voiceTitle">Voice note</h2>
           <button type="button" id="rec-btn" class="btn mic" aria-pressed="false">
             <span class="dot" aria-hidden="true"></span><span id="rec-label">Start recording</span>
           </button>
           <p id="rec-status" class="hint" aria-live="polite">Up to 2 minutes.</p>
           <audio id="rec-player" controls hidden></audio>
-          <label class="file-label" for="audio-file">…or upload an audio file</label>
+          <label class="file-label" for="audio-file" data-i18n="audioUpload">…or upload an audio file</label>
           <input type="file" id="audio-file" accept="audio/*">
         </div>
 
         <div class="card">
-          <h2>Photos</h2>
-          <button type="button" id="image-btn" class="btn secondary block">Add photos (max 4)</button>
-          <input type="file" id="image-file" hidden accept="image/*" multiple aria-label="Choose photos">
-          <ul id="thumbs" class="thumbs" aria-label="Selected photos"></ul>
+          <h2 data-i18n="photosTitle">Photos</h2>
+          <button type="button" id="image-btn" class="btn secondary block" data-i18n="photosAdd">Add photos (max 4)</button>
+          <input type="file" id="image-file" hidden accept="image/*" multiple data-i18n-aria="photosChoose">
+          <ul id="thumbs" class="thumbs" data-i18n-aria="photosSelected"></ul>
         </div>
 
         <div class="card wide">
-          <h2><label for="free-text">Message or notes</label></h2>
-          <textarea id="free-text" rows="5" maxlength="4000" placeholder="e.g. Papa fell in the bathroom, hit his head, takes a blood thinner…"></textarea>
+          <h2><label for="free-text" data-i18n="messageTitle">Message or notes</label></h2>
+          <textarea id="free-text" rows="5" maxlength="4000" data-i18n-placeholder="messagePlaceholder"></textarea>
         </div>
       </div>
 
       <div id="capture-error" class="alert error" role="alert" hidden></div>
-      <button type="button" id="analyze-btn" class="btn primary big">Analyze and verify</button>
+      <button type="button" id="analyze-btn" class="btn primary big" data-i18n="analyze">Analyze and verify</button>
       <div id="progress" class="progress" hidden aria-live="polite">
         <div class="spinner" aria-hidden="true"></div>
-        <p id="progress-text">Reading your inputs…</p>
+        <p id="progress-text"></p>
       </div>
     </section>
 
     <!-- ============ 2. VERIFY ============ -->
     <section id="verify" aria-labelledby="verify-title" hidden>
-      <h1 id="verify-title" tabindex="-1">Check before acting</h1>
+      <h1 id="verify-title" tabindex="-1" data-i18n="verifyTitle">Check before acting</h1>
       <div id="triage-banner" class="triage" role="status"></div>
       <p id="summary" class="lead"></p>
       <div id="quality" class="alert warn" hidden></div>
       <details id="transcript-box" class="card" hidden>
-        <summary>What Sanket heard</summary>
+        <summary data-i18n="heard">What Sanket heard</summary>
         <p id="transcript"></p>
         <p id="transcript-en" class="hint"></p>
       </details>
 
-      <div class="legend" aria-label="Status legend">
-        <span class="badge verified">✓ Verified</span>
-        <span class="badge needs_confirmation">! Please confirm</span>
-        <span class="badge unverified">? Not found in inputs</span>
-        <span class="badge conflict">✕ Conflict</span>
+      <div class="legend" data-i18n-aria="legendAria">
+        <span class="badge verified" data-i18n="stVerified">✓ Verified</span>
+        <span class="badge needs_confirmation" data-i18n="stConfirm">! Please confirm</span>
+        <span class="badge unverified" data-i18n="stUnverified">? Not found in inputs</span>
+        <span class="badge conflict" data-i18n="stConflict">✕ Conflict</span>
       </div>
 
       <div id="conflicts"></div>
       <div id="items"></div>
 
       <div class="card">
-        <h2>Safety checks <span class="hint">(rules engine, not AI)</span></h2>
+        <h2><span data-i18n="safetyTitle">Safety checks</span> <span class="hint" data-i18n="safetyHint">(rules engine, not AI)</span></h2>
         <div id="rules"></div>
         <div id="interactions"></div>
       </div>
@@ -111,33 +115,34 @@
       <div class="sticky-actions">
         <p id="pending" aria-live="polite"></p>
         <div class="row">
-          <button type="button" id="back-btn" class="btn secondary">Back</button>
-          <button type="button" id="handoff-btn" class="btn primary" disabled>Generate handoff</button>
+          <button type="button" id="back-btn" class="btn secondary" data-i18n="back">Back</button>
+          <button type="button" id="handoff-btn" class="btn primary" disabled data-i18n="generate">Generate handoff</button>
         </div>
       </div>
     </section>
 
     <!-- ============ 3. HANDOFF ============ -->
     <section id="handoff" aria-labelledby="handoff-title" hidden>
-      <h1 id="handoff-title" tabindex="-1">Emergency handoff</h1>
-      <article id="sbar" class="card sbar" aria-label="SBAR handoff card"></article>
+      <h1 id="handoff-title" tabindex="-1" data-i18n="handoffTitle">Emergency handoff</h1>
+      <div id="family" class="card family" hidden></div>
+      <article id="sbar" class="card sbar" data-i18n-aria="sbarAria"></article>
       <div class="row wrap actions">
-        <button type="button" id="speak-btn" class="btn secondary">Read aloud</button>
-        <button type="button" id="print-btn" class="btn secondary">Print</button>
-        <button type="button" id="fhir-btn" class="btn secondary">Download FHIR record</button>
-        <a class="btn secondary" href="https://www.google.com/maps/search/hospital+near+me" target="_blank" rel="noopener noreferrer">Nearest hospitals</a>
-        <a class="btn danger" href="tel:108">Call ambulance 108</a>
+        <button type="button" id="speak-btn" class="btn secondary" data-i18n="speak">Read aloud</button>
+        <button type="button" id="print-btn" class="btn secondary" data-i18n="print">Print</button>
+        <button type="button" id="fhir-btn" class="btn secondary" data-i18n="fhir">Download FHIR record</button>
+        <a class="btn secondary" href="https://www.google.com/maps/search/hospital+near+me" target="_blank" rel="noopener noreferrer" data-i18n="hospitals">Nearest hospitals</a>
+        <a class="btn danger" href="tel:108" data-i18n="ambulance">Call ambulance 108</a>
       </div>
       <div class="card qr">
-        <h2>Show this at the hospital desk</h2>
-        <div id="qr" role="img" aria-label="QR code containing the handoff summary"></div>
+        <h2 data-i18n="qrTitle">Show this at the hospital desk</h2>
+        <div id="qr" role="img" data-i18n-aria="qrAria"></div>
       </div>
-      <button type="button" id="restart-btn" class="btn secondary">Start a new case</button>
+      <button type="button" id="restart-btn" class="btn secondary" data-i18n="restart">Start a new case</button>
     </section>
   </main>
 
   <footer class="footer">
-    <p><strong>Decision support only. Not a medical diagnosis.</strong> In an emergency call 112 (ambulance 108). Nothing you add is stored on our servers.</p>
+    <p><strong data-i18n="footerStrong">Decision support only. Not a medical diagnosis.</strong><span data-i18n="footerRest"> In an emergency call 112 (ambulance 108). Nothing you add is stored on our servers.</span></p>
   </footer>
 </body>
 </html>

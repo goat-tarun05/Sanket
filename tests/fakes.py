@@ -38,6 +38,7 @@ def case2_extraction() -> GxExtraction:
         conflicts=[GxConflict(field="allergies", side_a="No allergies", side_a_source="text",
                               side_b="Penicillin allergy (rash, lip swelling)", side_b_source="image:1")],
         situation_summary="45-year-old woman with 3 days of fever and cough, prescribed Augmentin today.",
+        situation_summary_hi="45 साल की महिला को 3 दिन से बुखार और खाँसी है; आज Augmentin लिखी गई है।",
     )
 
 
