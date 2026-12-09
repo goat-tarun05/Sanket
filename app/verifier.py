@@ -14,7 +14,7 @@ import re
 from typing import Optional
 
 from .config import LOW_CONFIDENCE
-from .models import Conflict, GxExtraction, GxVerification, ReviewItem
+from .models import CheckStats, Conflict, GxExtraction, GxVerification, ReviewItem
 from .rules import lookup_drug
 
 _STATUS_RANK = {"verified": 0, "needs_confirmation": 1, "unverified": 2, "conflict": 3}
@@ -152,3 +152,39 @@ def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str) -> 
         seen.add(key)
         conflicts.append(Conflict(id=f"conflict-{len(conflicts)}", **c.model_dump()))
     return items, conflicts
+
+
+def check_stats(ex: GxExtraction, ver: Optional[GxVerification], text: str,
+                items: list[ReviewItem], conflicts: list[Conflict]) -> CheckStats:
+    """Counts per verification layer, shown in the 'How Sanket checked this' panel."""
+    transcript = ex.audio_transcript or ""
+    facts = [*ex.medications, *ex.allergies, *ex.conditions, *ex.symptoms, *ex.vitals]
+    matched = missing = image_only = 0
+    for f in facts:
+        ok = _quote_in_source(f.evidence_quote, f.source, text, transcript)
+        if ok is True:
+            matched += 1
+        elif ok is False:
+            missing += 1
+        else:
+            image_only += 1
+    order = ["supported", "partially_supported", "unsupported", "contradicted"]
+    verdicts = dict.fromkeys(order, 0)
+    patient_worst = None  # patient.name, patient.age_years... count as one fact
+    for v in (ver.verdicts if ver else []):
+        if v.item_path.replace(" ", "").startswith("patient"):
+            if patient_worst is None or order.index(v.verdict) > order.index(patient_worst):
+                patient_worst = v.verdict
+        else:
+            verdicts[v.verdict] += 1
+    if patient_worst:
+        verdicts[patient_worst] += 1
+    known = sum(1 for m in ex.medications if lookup_drug(m.brand_as_written, m.generic_guess)[0] is not None)
+    return CheckStats(
+        facts=len(facts) + 1,  # + the patient record
+        quotes_matched=matched, quotes_missing=missing, quotes_image=image_only,
+        auditor_ran=ver is not None, verdicts=verdicts,
+        missed=len(ver.missed_items) if ver else 0, conflicts=len(conflicts),
+        meds_total=len(ex.medications), meds_known=known,
+        to_confirm=sum(1 for it in items if it.status != "verified") + len(conflicts),
+    )

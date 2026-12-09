@@ -74,6 +74,12 @@ def test_analyze_full_flow(client):
     assert len(body["conflicts"]) == 1
     assert body["safety"]["triage"] == "AMBER"
     assert any(h["severity"] == "critical" for h in body["safety"]["interactions"])
+    c = body["checks"]
+    assert c["auditor_ran"] and c["quotes_missing"] >= 1 and c["missed"] >= 1
+    assert c["meds_known"] < c["meds_total"]             # Ascoril is not in the dictionary
+    assert c["to_confirm"] == sum(1 for i in body["items"] if i["status"] != "verified") + len(body["conflicts"])
+    assert sum(c["verdicts"].values()) <= c["facts"]     # patient sub-fields count once
+    assert c["quotes_matched"] + c["quotes_missing"] + c["quotes_image"] == c["facts"] - 1
 
 
 def test_extraction_failure_returns_503(client, monkeypatch):

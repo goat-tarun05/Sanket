@@ -167,6 +167,21 @@ class SafetyReport(BaseModel):
     checklist_hi: list[str] = Field(default_factory=list)
 
 
+class CheckStats(BaseModel):
+    """Per-layer counts for the 'How Sanket checked this' panel."""
+    facts: int
+    quotes_matched: int
+    quotes_missing: int
+    quotes_image: int
+    auditor_ran: bool
+    verdicts: dict[str, int]
+    missed: int
+    conflicts: int
+    meds_total: int
+    meds_known: int
+    to_confirm: int
+
+
 class AnalyzeResponse(BaseModel):
     detected_language: str
     transcript: Optional[str]
@@ -180,6 +195,7 @@ class AnalyzeResponse(BaseModel):
     safety: SafetyReport
     raw_text: str
     verifier_ran: bool
+    checks: Optional[CheckStats] = None
 
 
 # ---------- Handoff request ----------

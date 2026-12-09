@@ -18,7 +18,7 @@ from .handoff import build_handoff
 from .models import AnalyzeResponse, HandoffRequest, HandoffResponse
 from .rules import build_report
 from .security import RateLimiter, SecurityHeaders, check_audio, check_image
-from .verifier import build_review
+from .verifier import build_review, check_stats
 
 
 class JsonFormatter(logging.Formatter):
@@ -122,6 +122,7 @@ async def analyze(
         reliability=verification.overall_reliability if verification else "low",
         items=items, conflicts=conflicts, safety=safety, raw_text=raw_text,
         verifier_ran=verification is not None,
+        checks=check_stats(extraction, verification, text, items, conflicts),
     )
 
 

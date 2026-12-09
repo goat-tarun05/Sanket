@@ -326,6 +326,27 @@ function renderVerify() {
   }
 }
 
+function renderHow(a) {
+  const c = a.checks;
+  $("how").hidden = !c;
+  if (!c) return;
+  const v = c.verdicts;
+  const step = (cls, title, by, text) => el("li", { class: `how-step ${cls}` },
+    el("p", { class: "how-head" }, el("strong", {}, title), " ", el("span", { class: "how-by" }, by)),
+    el("p", { class: "how-text" }, text));
+  $("how-list").replaceChildren(
+    step("ok", t("how1"), t("byAI"), t("how1d", { n: c.facts })),
+    step(c.quotes_missing ? "warn" : "ok", t("how2"), t("byCode"),
+         t("how2d", { a: c.quotes_matched, b: c.quotes_missing, c: c.quotes_image })),
+    c.auditor_ran
+      ? step(v.unsupported || v.contradicted || c.conflicts ? "warn" : "ok", t("how3"), t("byAI"),
+             t("how3d", { a: v.supported, b: v.partially_supported, c: v.unsupported, d: v.contradicted, e: c.missed, f: c.conflicts }))
+      : step("warn", t("how3"), t("byAI"), t("how3off")),
+    step(c.meds_known < c.meds_total ? "warn" : "ok", t("how4"), t("byCode"),
+         t("how4d", { a: c.meds_known, b: c.meds_total, c: a.safety.fired_rules.length, d: a.safety.interactions.length })),
+    step("you", t("how5"), t("byYou"), c.to_confirm ? t("how5d", { n: c.to_confirm }) : t("how5none")));
+}
+
 function drawVerify() {
   const a = state.analysis;
   const hi = LANG === "hi";
@@ -343,6 +364,7 @@ function drawVerify() {
   $("transcript").textContent = a.transcript || "";
   $("transcript-en").textContent = a.transcript_en ? t("englishPrefix") + a.transcript_en : "";
 
+  renderHow(a);
   $("conflicts").replaceChildren(...a.conflicts.map(renderConflict));
   $("items").replaceChildren(...GROUPS.map(([cat, key]) => {
     const list = a.items.filter((it) => it.category === cat);

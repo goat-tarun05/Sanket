@@ -191,3 +191,19 @@ blockquote { margin: .3rem 0; padding: .4rem .7rem; background: var(--bg); borde
   body { background: #fff; }
   .card { border: 1px solid #000; }
 }
+
+/* How Sanket checked this */
+.how summary { font-weight: 700; cursor: pointer; font-size: 1.05rem; }
+.how-list { list-style: none; counter-reset: how; margin: .8rem 0 0; padding: 0; }
+.how-step { counter-increment: how; position: relative; padding: 0 0 .9rem 2.6rem; border-left: 2px solid var(--line); margin-left: .9rem; }
+.how-step:last-child { border-left-color: transparent; padding-bottom: 0; }
+.how-step::before {
+  content: counter(how); position: absolute; left: -.95rem; top: 0; width: 1.8rem; height: 1.8rem;
+  border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .9rem;
+  background: var(--green-bg); color: var(--green); border: 2px solid var(--green);
+}
+.how-step.warn::before { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); }
+.how-step.you::before { background: var(--blue-bg); color: var(--blue); border-color: var(--blue); }
+.how-head { margin: 0; }
+.how-by { font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .05rem .5rem; white-space: nowrap; }
+.how-text { margin: .2rem 0 0; color: var(--muted); }
