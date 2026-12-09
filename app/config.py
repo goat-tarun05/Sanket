@@ -21,5 +21,8 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_TEXT_CHARS = 4000
 MAX_REQUEST_BYTES = 45 * 1024 * 1024
 RATE_LIMIT_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "20"))
+# Header that the edge proxy sets to the real visitor address, overwriting any value the client sent
+# (Cloudflare: "cf-connecting-ip"). Empty: use the TCP peer. X-Forwarded-For is never trusted.
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip().lower()
 
 LOW_CONFIDENCE = 0.7

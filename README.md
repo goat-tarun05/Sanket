@@ -26,6 +26,7 @@ Sanket splits the work between AI and fixed rules (a neuro-symbolic design):
 - **Gemini reads, in two passes.** The first call turns photos, voice and text into structured facts, each with the exact words it came from. A second, independent call audits those facts against the raw inputs.
 - **Code decides.** Triage, drug interactions, allergy clashes, the SBAR handoff, the QR code and the FHIR record all come from deterministic code and human-readable data files (`data/*.json`), never from Gemini.
 - **A person confirms (a hard lock).** Anything not clearly verified, and every conflict between sources, must be decided by the user before the handoff button unlocks. The server rebuilds the safety report from the confirmed facts, so the handoff never depends on unconfirmed AI output.
+- **Honest labels.** A "Matches source" badge means the quote was found in the inputs and the auditor agreed. It does not mean the fact is medically correct: Sanket has no clinical validation, its 25 red-flag rules and drug list are a prototype knowledge base, and every handoff is marked as decision support for a professional to confirm.
 
 The decisions depend on the patient's context: the same symptom leads to different advice depending on the medicines found (for example, a head injury on a blood thinner is RED), the patient's age (rules for infants and older adults), pregnancy, measured vitals (blood sugar, BP, SpO2, temperature) and known allergies. Rules can only raise urgency, never lower it.
 
@@ -76,7 +77,7 @@ The live demo is hosted on Render from the same Docker image. It also deploys to
 - Nothing is stored: inputs are processed in memory and discarded; logs contain only counts, latency and triage level.
 - Upload validation: MIME allow-list, **magic-byte checks**, size caps (8 MB per photo, 10 MB audio, 45 MB per request), text length cap.
 - Strict **Content-Security-Policy** (no inline scripts, no third-party scripts), HSTS, `nosniff`, `frame-ancestors 'none'`, a no-referrer policy, and a Permissions-Policy limited to the microphone and camera.
-- Per-IP rate limiting; generic error messages; the container runs as a non-root user.
+- Per-IP rate limiting keyed on an address the client cannot forge: the edge proxy's `CF-Connecting-IP` header (set by `CLIENT_IP_HEADER` in the Docker image), else the TCP peer. `X-Forwarded-For` is never trusted. Generic error messages; the container runs as a non-root user.
 - All rendering uses `textContent` (no HTML injection from AI output).
 
 ## Accessibility
@@ -100,7 +101,7 @@ English and Hindi interface (the choice is remembered), semantic HTML landmarks,
 | Code quality | Small modules with one job each (`app/`), typed Pydantic models, ruff and mypy clean, CI on every push |
 | Security | `app/security.py` (CSP, upload checks, rate limit), no storage, the API key only in the host's secret settings (never in code or the image), non-root container |
 | Efficiency | Photos resized to 1600 px and audio converted to 16 kHz mono in the browser before upload; low Gemini thinking level; rules data loaded once and cached; first look streamed before the audit finishes |
-| Testing | 132 pytest tests (rules, verifier verdicts, handoff and FHIR/LOINC, API, streaming, demo backup, upload checks, Hindi parity, front-end rules), run in GitHub Actions with strict ruff and mypy checks and a Docker smoke test |
+| Testing | 136 pytest tests (rules, verifier verdicts, handoff and FHIR/LOINC, API, streaming, demo backup, upload checks, Hindi parity, front-end rules), run in GitHub Actions with strict ruff and mypy checks and a Docker smoke test |
 | Accessibility | Keyboard and screen-reader support, status by icon + text + colour, Hindi interface, voice input, read-aloud |
 | Problem alignment | Messy voice, photo and text input → verified checklist, alert and handoff, with every fact checked before any action is suggested |
 
@@ -118,7 +119,7 @@ Open http://localhost:8080.
 pip install -r requirements-dev.txt
 ruff check .   # lint, including security checks
 mypy           # type check of app/
-pytest -q      # 132 tests; Gemini is faked, no key needed
+pytest -q      # 136 tests; Gemini is faked, no key needed
 ```
 The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, Gemini retry and fallback order, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
 

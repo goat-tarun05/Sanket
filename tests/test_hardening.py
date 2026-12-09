@@ -165,8 +165,39 @@ def test_cache_headers_and_no_api_schema():
 
 # ---------- rate limiter ----------
 
-def request_from(ip: str) -> Request:
-    return Request({"type": "http", "headers": [(b"x-forwarded-for", ip.encode())], "client": ("10.0.0.1", 1)})
+def request_from(ip: str, headers: dict[str, str] | None = None) -> Request:
+    raw = [(name.encode(), value.encode()) for name, value in (headers or {}).items()]
+    return Request({"type": "http", "headers": raw, "client": (ip, 1)})
+
+
+def test_spoofed_forwarded_for_cannot_dodge_the_limit(monkeypatch):
+    monkeypatch.setattr(config, "CLIENT_IP_HEADER", "")
+    rl = RateLimiter(per_minute=2)
+    for fake in ("1.1.1.1", "2.2.2.2", "3.3.3.3"):
+        if fake == "3.3.3.3":
+            with pytest.raises(HTTPException):
+                rl.check(request_from("10.0.0.1", {"x-forwarded-for": fake}))
+        else:
+            rl.check(request_from("10.0.0.1", {"x-forwarded-for": fake}))
+    assert list(rl.hits) == ["10.0.0.1"]
+
+
+def test_edge_proxy_header_is_used_when_configured(monkeypatch):
+    monkeypatch.setattr(config, "CLIENT_IP_HEADER", "cf-connecting-ip")
+    request = request_from("10.0.0.1", {"cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "6.6.6.6"})
+    assert RateLimiter.client_address(request) == "203.0.113.7"
+    assert RateLimiter.client_address(request_from("10.0.0.1")) == "10.0.0.1"   # header missing: TCP peer
+
+
+def test_edge_proxy_header_is_ignored_when_not_configured(monkeypatch):
+    monkeypatch.setattr(config, "CLIENT_IP_HEADER", "")
+    assert RateLimiter.client_address(request_from("10.0.0.1", {"cf-connecting-ip": "203.0.113.7"})) == "10.0.0.1"
+
+
+def test_docker_image_trusts_only_the_edge_header():
+    dockerfile = (config.STATIC_DIR.parent / "Dockerfile").read_text(encoding="utf-8")
+    assert "CLIENT_IP_HEADER=cf-connecting-ip" in dockerfile
+    assert "forwarded-allow-ips" not in dockerfile
 
 
 def test_rate_limiter_blocks_after_limit():

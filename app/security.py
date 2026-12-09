@@ -85,9 +85,17 @@ class RateLimiter:
 
     @staticmethod
     def client_address(request: Request) -> str:
-        """The caller's address: the first X-Forwarded-For hop behind a proxy, else the socket peer."""
-        forwarded = request.headers.get("x-forwarded-for", "")
-        return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+        """The caller's address, taken only from a source the client cannot forge.
+
+        X-Forwarded-For is ignored: its left-most entries are whatever the client sent.
+        Behind a trusted edge proxy, config.CLIENT_IP_HEADER names the header that proxy
+        overwrites with the real address; otherwise the TCP peer is used.
+        """
+        if config.CLIENT_IP_HEADER:
+            edge_address = request.headers.get(config.CLIENT_IP_HEADER, "").strip()
+            if edge_address:
+                return edge_address
+        return request.client.host if request.client else "unknown"
 
     def check(self, request: Request) -> None:
         """Raise 429 when this address has used up its requests for the current minute."""
