@@ -137,6 +137,16 @@ def test_green_default_has_safety_net_message():
     assert any("112" in c for c in rep.checklist_hi)
 
 
+def test_allergy_warning_is_not_duplicated():
+    rep = report(meds=[("Augmentin 625", None)], allergies=["Penicillin"])
+    assert "R25" in ids(rep)
+    assert not any("the conflicting medicine" in c for c in rep.checklist)
+    assert sum("Augmentin 625" in c and "Do not take" in c for c in rep.checklist) == 1
+    assert "Show the allergy record to the doctor" in rep.checklist
+    assert len(rep.checklist_hi) == len(rep.checklist)
+    assert not any("वह दवा न लें" in c for c in rep.checklist_hi)
+
+
 def test_every_rule_has_matching_hindi_actions():
     rules = json.loads((DATA_DIR / "red_flags.json").read_text(encoding="utf-8"))["rules"]
     for r in rules:

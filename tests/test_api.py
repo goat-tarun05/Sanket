@@ -148,6 +148,22 @@ def test_stream_extraction_failure_is_plain_503(client, monkeypatch):
     assert r.status_code == 503 and "112" in r.json()["detail"]
 
 
+def test_medical_knowledge_conflict_is_filtered_out():
+    from app.models import GxConflict
+
+    ex = case2_extraction()
+    ex.conflicts.append(GxConflict(
+        field="medication safety", side_a="Augmentin is a penicillin-class antibiotic",
+        side_a_source="medical knowledge", side_b="Patient has a documented allergy to Penicillin",
+        side_b_source="image:1"))
+    ver = case2_verification()
+    ver.additional_conflicts.append(GxConflict(
+        field="drug interaction", side_a="Warfarin", side_a_source="Image:1",
+        side_b="Combiflam raises bleeding risk", side_b_source="pharmacology"))
+    _, conflicts = build_review(ex, ver, VOICE)
+    assert [c.field for c in conflicts] == ["allergies"]   # only the real text-vs-photo conflict stays
+
+
 def test_review_without_verifier_needs_confirmation():
     items, _ = build_review(case2_extraction(), None, VOICE)
     assert all(i.status != "verified" for i in items)
@@ -176,6 +192,24 @@ def test_handoff_uses_only_confirmed_items(client):
     assert body["qr_svg"].lstrip().startswith("<svg")
     kinds = {e["resource"]["resourceType"] for e in body["fhir"]["entry"]}
     assert {"Patient", "MedicationStatement", "AllergyIntolerance", "Condition"} <= kinds
+
+
+def test_handoff_marks_medicines_from_older_documents(client):
+    req = {"patient": {"sex": "F", "age_years": 45},
+           "medications": [{"brand": "Cap Clindamycin 300 mg", "possibly_outdated": True},
+                           {"brand": "Tab Augmentin 625"}]}
+    body = client.post("/api/handoff", json=req).json()
+    lines = [x for x in body["sbar"]["background"] if x.startswith("Medicine:")]
+    assert lines[0].endswith("[from older doc]") and "[from older doc]" not in lines[1]
+    statuses = [e["resource"]["status"] for e in body["fhir"]["entry"]
+                if e["resource"]["resourceType"] == "MedicationStatement"]
+    assert statuses == ["unknown", "active"]
+
+
+def test_review_passes_outdated_flag_to_the_ui():
+    items, _ = build_review(case2_extraction(), case2_verification(), VOICE)
+    meds = {i.label: i.data["possibly_outdated"] for i in items if i.category == "medication"}
+    assert True in meds.values() and False in meds.values()
 
 
 def test_handoff_recomputes_safety(client):

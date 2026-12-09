@@ -17,7 +17,7 @@ For EVERY item in the extraction (each medication, allergy, condition, symptom, 
 
 Also:
 1. **Look for misses.** List anything safety-relevant that is in the sources but missing from the extraction (especially allergies, blood thinners, insulin, and recent medicines mentioned only in speech) under `missed_items`.
-2. **Check the conflicts.** Confirm that each conflict listed is real, and add any the extraction missed.
+2. **Check the conflicts.** Confirm that each conflict listed is real, and add any the extraction missed. ONLY factual disagreements between two actual inputs count: each side's source must be one of the input labels (`image:<n>`, `audio`, `text`). NEVER add drug-allergy clashes, drug interactions or "medical knowledge" as conflicts; Sanket's rules engine checks those.
 3. **Check the evidence quotes.** If an `evidence_quote` does not actually appear in the source, the verdict cannot be `supported`.
 4. **Be skeptical of handwriting.** If a medicine name could plausibly be read as two different drugs, mark it `partially_supported` and list both readings.
 5. Do not add medical advice. Only audit.

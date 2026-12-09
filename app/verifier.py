@@ -24,6 +24,10 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
 
 
+def _is_input_source(source: str) -> bool:
+    return (source or "").strip().lower().startswith(("image", "audio", "text"))
+
+
 def _worse(a: Status, b: Status) -> Status:
     return a if _STATUS_RANK[a] >= _STATUS_RANK[b] else b
 
@@ -102,7 +106,8 @@ def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str,
         item = ReviewItem(
             id=f"med-{i}", category="medication", label=m.brand_as_written,
             detail=" · ".join(x for x in [generic, m.dose, m.frequency] if x),
-            data={"brand": m.brand_as_written, "generic": generic, "dose": m.dose, "frequency": m.frequency},
+            data={"brand": m.brand_as_written, "generic": generic, "dose": m.dose, "frequency": m.frequency,
+                  "possibly_outdated": bool(m.possibly_outdated)},
             source=m.source, evidence_quote=m.evidence_quote, confidence=m.confidence,
             status="verified", notes=notes, high_alert=bool(drug and drug.high_alert))
         item = finish(item, f"medications[{i}]", m.evidence_quote, m.source)
@@ -148,6 +153,10 @@ def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str,
     conflicts: list[Conflict] = []
     seen = set()
     for cf in list(ex.conflicts) + (list(ver.additional_conflicts) if ver else []):
+        # A conflict is two inputs disagreeing. "Medical knowledge" (e.g. a drug-allergy clash) is the
+        # rules engine's job, so anything not sourced from two real inputs is dropped.
+        if not (_is_input_source(cf.side_a_source) and _is_input_source(cf.side_b_source)):
+            continue
         key = (_squash(cf.field), _squash(cf.side_a)[:40], _squash(cf.side_b)[:40])
         if key in seen:
             continue

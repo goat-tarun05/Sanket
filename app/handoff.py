@@ -33,7 +33,8 @@ def _med_line(m) -> str:
     generic = drug.generic if drug else m.generic
     name = m.brand + (f" ({generic})" if generic and generic.lower() != m.brand.lower() else "")
     flag = " [HIGH-ALERT]" if drug and drug.high_alert else ""
-    return " ".join(x for x in [name + flag, m.dose, m.frequency] if x)
+    old = "[from older doc]" if m.possibly_outdated else None
+    return " ".join(x for x in [name + flag, m.dose, m.frequency, old] if x)
 
 
 def _fhir(req: HandoffRequest) -> dict:
@@ -54,7 +55,9 @@ def _fhir(req: HandoffRequest) -> dict:
         add({"resourceType": "Condition", "subject": subject, "code": {"text": c},
              "verificationStatus": {"coding": [{"system": CONDITION_VER_STATUS, "code": "provisional"}]}})
     for m in req.medications:
-        add({"resourceType": "MedicationStatement", "status": "active", "subject": subject,
+        # An older document can't prove the medicine is still taken, so its status is "unknown".
+        add({"resourceType": "MedicationStatement", "status": "unknown" if m.possibly_outdated else "active",
+             "subject": subject,
              "medicationCodeableConcept": {"text": m.brand + (f" ({m.generic})" if m.generic else "")},
              "dosage": [{"text": " ".join(x for x in [m.dose, m.frequency] if x) or "not stated"}]})
     for a in req.allergies:

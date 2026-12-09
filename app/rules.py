@@ -270,8 +270,17 @@ def build_report(*, meds: list[tuple[str, Optional[str]]], allergies: list[str],
             checklist.append(item)
             checklist_hi.append(item_hi or item)
 
+    # Drug-named allergy warnings ("Do not take Augmentin 625 ...") replace R25's generic
+    # "the conflicting medicine" line, so the checklist doesn't say the same thing twice.
+    specific_allergy = [h for h in clashes if h.severity in ("critical", "high")]
+    generic_index = {r["id"]: r["generic_action"] for r in knowledge().rules if "generic_action" in r}
+
     for f in sorted(fired, key=lambda f: -LEVEL_ORDER[f.level]):
         for i, a in enumerate(f.actions):
+            if specific_allergy and generic_index.get(f.id) == i:
+                for h in specific_allergy:
+                    add(h.advice, h.advice_hi)
+                continue
             add(a, f.actions_hi[i] if i < len(f.actions_hi) else "")
     for h in all_hits:
         if h.severity in ("critical", "high"):

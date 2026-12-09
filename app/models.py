@@ -209,6 +209,7 @@ class ConfirmedMedication(BaseModel):
     generic: Optional[str] = Field(default=None, max_length=120)
     dose: Optional[str] = Field(default=None, max_length=80)
     frequency: Optional[str] = Field(default=None, max_length=120)
+    possibly_outdated: bool = False  # came from an older document, not today's prescription
 
 
 class ConfirmedAllergy(BaseModel):

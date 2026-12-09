@@ -665,6 +665,8 @@
    "name": "Allergy conflict with prescribed medicine",
    "level": "AMBER",
    "special": "fires when interactions.allergy_cross_reactivity matches",
+  "generic_action": 0,
+  "_generic_action_note": "action 0 is replaced by the drug-named allergy warning when one is present",
    "keywords": [],
    "actions": [
     "Do not take the conflicting medicine until a doctor confirms",
