@@ -188,19 +188,27 @@ async function loadSample() {
   const c = samples.find((s) => s.id === $("sample-select").value);
   if (!c) return;
   showError("");
-  state.images = [];
-  for (const name of c.images || []) {
-    const blob = await (await fetch(`/samples/${c.id}/${name}`)).blob();
-    state.images.push(new File([blob], name, { type: blob.type || "image/jpeg" }));
+  const get = async (name) => {
+    const res = await fetch(`/samples/${c.id}/${name}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  };
+  try {
+    const images = [];
+    for (const name of c.images || []) {
+      const blob = await (await get(name)).blob();
+      images.push(new File([blob], name, { type: blob.type || "image/jpeg" }));
+    }
+    let text = c.text || "";
+    if (c.text_file) text = await (await get(c.text_file)).text();
+    const audio = c.audio ? await toWav(await (await get(c.audio)).blob()) : null;
+    state.images = images;
+    renderThumbs();
+    $("free-text").value = text;
+    setAudio(audio, audio ? "sampleVoice" : undefined);
+  } catch {
+    showError(t("sampleError"));
   }
-  renderThumbs();
-  let text = c.text || "";
-  if (c.text_file) text = await (await fetch(`/samples/${c.id}/${c.text_file}`)).text();
-  $("free-text").value = text;
-  if (c.audio) {
-    const blob = await (await fetch(`/samples/${c.id}/${c.audio}`)).blob();
-    setAudio(await toWav(blob), "sampleVoice");
-  } else setAudio(null);
 }
 
 /* ---------- Analyze ---------- */

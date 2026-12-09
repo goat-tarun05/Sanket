@@ -6,7 +6,7 @@
 
 > Built for PromptWars × In AI Era: *From Chaos to Action: The Gemini Life Bridge*.
 
-**Live demo:** `<CLOUD_RUN_URL>`
+**Live demo:** https://sanket-r2xa.onrender.com (free hosting: the first visit after a quiet spell takes about 30–50 s to wake up)
 
 ---
 
@@ -67,11 +67,9 @@ Load the demo case **"Allergy nobody remembered"**: the voice note says *"koi al
 | Service | Use |
 |---|---|
 | **Gemini API** (`google-genai`) | Multimodal extraction (image + audio + text) and an independent audit, both with structured output |
-| **Cloud Run** | Serverless hosting, HTTPS, autoscaling |
-| **Cloud Build / Artifact Registry** | `gcloud run deploy --source .` builds the container |
-| **Secret Manager** | Stores `GEMINI_API_KEY` (never in code or the image) |
-| **Cloud Logging** | Structured JSON logs (no patient data logged) |
 | **Google Maps** | "Nearest hospitals" link (no location sent to our server) |
+
+The live demo is hosted on Render from the same Docker image. It also deploys to Google Cloud Run unchanged (see *Deploy* below).
 
 ## Security and privacy
 - Nothing is stored: inputs are processed in memory and discarded; logs contain only counts, latency and triage level.
@@ -97,7 +95,7 @@ English and Hindi interface (the choice is remembered), semantic HTML landmarks,
 | Area | Where to look |
 |---|---|
 | Code quality | Small modules with one job each (`app/`), typed Pydantic models, ruff and mypy clean, CI on every push |
-| Security | `app/security.py` (CSP, upload checks, rate limit), no storage, secrets only via Secret Manager, non-root container |
+| Security | `app/security.py` (CSP, upload checks, rate limit), no storage, the API key only in the host's secret settings (never in code or the image), non-root container |
 | Efficiency | Photos resized to 1600 px and audio converted to 16 kHz mono in the browser before upload; low Gemini thinking level; rules data loaded once and cached; first look streamed before the audit finishes |
 | Testing | 70 pytest tests (rules, verifier, API, streaming, demo backup, Hindi parity, front-end rules), run in GitHub Actions with a Docker smoke test |
 | Accessibility | Keyboard and screen-reader support, status by icon + text + colour, Hindi interface, voice input, read-aloud |
@@ -117,13 +115,16 @@ Open http://localhost:8080.
 pip install -r requirements-dev.txt
 ruff check .   # lint, including security checks
 mypy           # type check of app/
-pytest -q      # 70 tests; Gemini is faked, no key needed
+pytest -q      # 74 tests; Gemini is faked, no key needed
 ```
 The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
 
 GitHub Actions runs all of this on every push, then builds the Docker image and checks that `/health` answers.
 
-## Deploy to Cloud Run
+## Deploy
+**Render (live demo).** New Web Service from this repo, runtime *Docker*, health check path `/health`, and one environment variable, `GEMINI_API_KEY`. Render sets `PORT`, which the container reads. Every push to `main` redeploys.
+
+**Google Cloud Run (same image).**
 ```bash
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
 printf "%s" "$GEMINI_API_KEY" | gcloud secrets create gemini-api-key --data-file=-
