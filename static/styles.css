@@ -168,7 +168,7 @@ blockquote { margin: .3rem 0; padding: .4rem .7rem; background: var(--bg); borde
 .rule p, .inter p { margin: .1rem 0; }
 
 .sticky-actions {
-  position: sticky; bottom: 0; background: rgba(244,246,245,.96); backdrop-filter: blur(4px);
+  position: sticky; bottom: 0; background: var(--bg);
   border-top: 1px solid var(--line); padding: .7rem 0; margin-top: 1rem;
 }
 .sticky-actions p { margin: 0 0 .5rem; font-weight: 700; }
@@ -218,6 +218,6 @@ blockquote { margin: .3rem 0; padding: .4rem .7rem; background: var(--bg); borde
 .choice:disabled, .option input:disabled + span { opacity: .55; cursor: not-allowed; }
 
 /* Labelled demo backup */
-.alert.backup { background: #f4f3ff; color: #3e1c96; border-color: #bdb4fe; }
+.alert.backup { background: var(--card); color: var(--ink); border-color: var(--line); border-left: 6px solid var(--brand); }
 .alert.backup strong { display: block; }
-.backup-tag { color: #3e1c96; font-weight: 700; }
+.backup-tag { color: var(--brand); font-weight: 700; }
