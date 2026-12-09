@@ -153,6 +153,7 @@ async function toggleRecording() {
 /* ---------- Photos ---------- */
 function renderThumbs() {
   const list = $("thumbs");
+  list.querySelectorAll("img").forEach((img) => URL.revokeObjectURL(img.src));
   list.replaceChildren(...state.images.map((f, i) => {
     const url = URL.createObjectURL(f);
     return el("li", {},
@@ -540,7 +541,9 @@ function renderHandoff() {
     el("p", { class: "meta" }, t("disclaimerShort")),
   ].filter(Boolean));
   const svg = new DOMParser().parseFromString(h.qr_svg, "image/svg+xml").documentElement;
-  $("qr").replaceChildren(document.importNode(svg, true));
+  const qr = document.importNode(svg, true);
+  qr.setAttribute("aria-hidden", "true"); // #qr already has role="img" and a label
+  $("qr").replaceChildren(qr);
 }
 
 function pickVoice(langPrefix) {

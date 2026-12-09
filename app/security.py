@@ -38,20 +38,41 @@ class SecurityHeaders(BaseHTTPMiddleware):
         h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if request.url.path.startswith("/api/"):
             h["Cache-Control"] = "no-store"
+        elif request.url.path.startswith("/static/"):
+            h["Cache-Control"] = "public, max-age=3600"
         return response
 
 
 class RateLimiter:
-    """Small in-memory sliding-window limiter (per instance), enough for a demo."""
+    """Small in-memory sliding-window limiter (per instance), enough for a demo.
+
+    Idle addresses are dropped once a minute, and the table is capped, so a flood of
+    spoofed addresses can't grow memory without bound.
+    """
+
+    WINDOW_S = 60.0
+    MAX_TRACKED = 10_000
 
     def __init__(self, per_minute: int):
         self.per_minute = per_minute
         self.hits: dict[str, deque] = defaultdict(deque)
+        self._last_prune = time.monotonic()
+
+    def prune(self, now: float) -> None:
+        stale = [ip for ip, q in self.hits.items() if not q or now - q[-1] > self.WINDOW_S]
+        for ip in stale:
+            del self.hits[ip]
+        if len(self.hits) > self.MAX_TRACKED:  # still too many live keys: keep the most recent
+            keep = sorted(self.hits, key=lambda ip: self.hits[ip][-1], reverse=True)[: self.MAX_TRACKED]
+            self.hits = defaultdict(deque, {ip: self.hits[ip] for ip in keep})
+        self._last_prune = now
 
     def check(self, request: Request) -> None:
         fwd = request.headers.get("x-forwarded-for", "")
         ip = fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
         now = time.monotonic()
+        if now - self._last_prune > self.WINDOW_S or len(self.hits) > self.MAX_TRACKED:
+            self.prune(now)
         q = self.hits[ip]
         while q and now - q[0] > 60:
             q.popleft()

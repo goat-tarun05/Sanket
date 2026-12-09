@@ -1,0 +1,168 @@
+"""Gemini retry/fallback order, upload checks, size limit, caching headers and rate-limiter memory."""
+import asyncio
+import time
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+from starlette.requests import Request
+
+from app import config, gemini_client, main
+from app.gemini_client import GeminiUnavailable
+from app.security import RateLimiter, check_audio, check_image
+
+
+class Answer(BaseModel):
+    ok: bool
+
+
+class FakeModels:
+    """Plays a script of outcomes per call: an Exception, "slow", "garbage", or a good answer."""
+
+    def __init__(self, script):
+        self.script = list(script)
+        self.calls: list[str] = []
+
+    async def generate_content(self, model, contents, config):
+        self.calls.append(model)
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        if step == "slow":
+            await asyncio.sleep(1)
+        if step == "garbage":
+            return SimpleNamespace(parsed=None, text="not json")
+        return SimpleNamespace(parsed=Answer(ok=True), text='{"ok": true}')
+
+
+@pytest.fixture
+def fake_gemini(monkeypatch):
+    def install(*script):
+        models = FakeModels(script)
+        monkeypatch.setattr(gemini_client, "_client", lambda: SimpleNamespace(aio=SimpleNamespace(models=models)))
+        monkeypatch.setattr(config, "GEMINI_MODEL", "primary")
+        monkeypatch.setattr(config, "GEMINI_FALLBACK_MODEL", "fallback")
+        monkeypatch.setattr(config, "GEMINI_TIMEOUT_S", 0.05)
+        return models
+    return install
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_primary_success_makes_one_call(fake_gemini):
+    models = fake_gemini("good")
+    assert run(gemini_client._generate("sys", [], Answer, 0.0)).ok
+    assert models.calls == ["primary"]
+
+
+def test_api_error_falls_back_to_second_model(fake_gemini):
+    models = fake_gemini(RuntimeError("503 overloaded"), "good")
+    assert run(gemini_client._generate("sys", [], Answer, 0.0)).ok
+    assert models.calls == ["primary", "fallback"]
+
+
+def test_timeout_falls_back_to_second_model(fake_gemini):
+    models = fake_gemini("slow", "good")
+    assert run(gemini_client._generate("sys", [], Answer, 0.0)).ok
+    assert models.calls == ["primary", "fallback"]
+
+
+def test_invalid_json_is_retried(fake_gemini):
+    models = fake_gemini("garbage", "good")
+    assert run(gemini_client._generate("sys", [], Answer, 0.0)).ok
+    assert models.calls == ["primary", "fallback"]
+
+
+def test_all_attempts_fail_raises_unavailable(fake_gemini):
+    models = fake_gemini(RuntimeError("429"), "slow", "garbage")
+    with pytest.raises(GeminiUnavailable):
+        run(gemini_client._generate("sys", [], Answer, 0.0))
+    assert models.calls == ["primary", "fallback", "primary"]
+
+
+def test_missing_key_is_not_retried(monkeypatch):
+    def no_key():
+        raise GeminiUnavailable("GEMINI_API_KEY is not set on the server.")
+    monkeypatch.setattr(gemini_client, "_client", no_key)
+    with pytest.raises(GeminiUnavailable, match="not set"):
+        run(gemini_client._generate("sys", [], Answer, 0.0))
+
+
+# ---------- upload checks ----------
+
+def test_webp_needs_the_webp_marker():
+    assert check_image(b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp", "photo") == "image/webp"
+    with pytest.raises(HTTPException) as e:
+        check_image(b"RIFF\x00\x00\x00\x00WAVEfmt ", "image/webp", "photo")   # a WAV renamed .webp
+    assert e.value.status_code == 400
+
+
+def test_png_named_as_jpeg_is_rejected():
+    with pytest.raises(HTTPException):
+        check_image(b"\x89PNG\r\n\x1a\n....", "image/jpeg", "photo")
+
+
+def test_invalid_wav_header_is_rejected():
+    with pytest.raises(HTTPException, match="not a valid WAV"):
+        check_audio(b"RIFF\x00\x00\x00\x00AVI LIST", "audio/wav")
+    assert check_audio(b"RIFF\x00\x00\x00\x00WAVEfmt ", "audio/x-wav; codecs=1") == "audio/wav"
+
+
+def test_unsupported_audio_type_is_rejected():
+    with pytest.raises(HTTPException):
+        check_audio(b"\x00" * 10, "video/mp4")
+
+
+# ---------- middleware ----------
+
+def test_oversized_request_gets_413(monkeypatch):
+    monkeypatch.setattr(config, "MAX_REQUEST_BYTES", 10)
+    r = TestClient(main.app).post("/api/analyze", content=b"x" * 100)
+    assert r.status_code == 413
+
+
+def test_cache_headers_and_no_api_schema():
+    c = TestClient(main.app)
+    assert c.get("/static/app.js").headers["cache-control"] == "public, max-age=3600"
+    assert c.get("/samples/index.json").headers.get("cache-control") != "public, max-age=3600"
+    assert c.get("/openapi.json").status_code == 404
+    assert c.get("/docs").status_code == 404
+
+
+# ---------- rate limiter ----------
+
+def request_from(ip: str) -> Request:
+    return Request({"type": "http", "headers": [(b"x-forwarded-for", ip.encode())], "client": ("10.0.0.1", 1)})
+
+
+def test_rate_limiter_blocks_after_limit():
+    rl = RateLimiter(per_minute=2)
+    rl.check(request_from("1.1.1.1"))
+    rl.check(request_from("1.1.1.1"))
+    with pytest.raises(HTTPException) as e:
+        rl.check(request_from("1.1.1.1"))
+    assert e.value.status_code == 429
+    rl.check(request_from("2.2.2.2"))   # other addresses are unaffected
+
+
+def test_rate_limiter_drops_idle_addresses():
+    rl = RateLimiter(per_minute=5)
+    now = time.monotonic()
+    for i in range(50):
+        rl.hits[f"9.9.9.{i}"].append(now - 120)   # last seen two minutes ago
+    rl.hits["1.1.1.1"].append(now)
+    rl.prune(now)
+    assert list(rl.hits) == ["1.1.1.1"]
+
+
+def test_rate_limiter_caps_tracked_addresses(monkeypatch):
+    rl = RateLimiter(per_minute=5)
+    monkeypatch.setattr(RateLimiter, "MAX_TRACKED", 10)
+    for i in range(30):   # a burst of spoofed addresses, all active
+        rl.check(request_from(f"8.8.8.{i}"))
+    assert len(rl.hits) <= 11
+    assert "8.8.8.29" in rl.hits   # the newest address is kept

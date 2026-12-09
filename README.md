@@ -10,25 +10,26 @@
 
 ---
 
-## Chosen vertical
-**Healthcare: emergency medical intake and handoff.**
+## Chosen vertical and persona
+**Vertical: Healthcare, emergency medical intake and handoff.**
 
-- **Main user:** a worried family member at home or on the way to hospital, often typing or speaking in Hindi or Hinglish, holding a pile of old prescriptions and medicine strips.
-- **Second user:** the doctor or triage nurse who receives the patient and needs the key facts in under a minute.
+- **Main persona:** a frightened family member at home or on the way to hospital, often typing or speaking in Hindi or Hinglish, holding a pile of old prescriptions and medicine strips, with no time to read long text.
+- **Second persona:** the doctor or triage nurse who receives the patient and needs the key facts in under a minute.
+- **Context-aware decisions:** the advice changes with what Sanket finds about this patient (medicines, age, pregnancy, vitals, allergies), as described under *Approach and logic*.
 
 ## The problem
 In the "golden hour" after an emergency, families arrive at the hospital with papers, strips and half-remembered facts. Critical details (a blood thinner, a penicillin allergy written on a 2019 discharge summary) get lost or contradicted. AI can read this chaos, but **AI that is confidently wrong is dangerous**. So Sanket never acts on unverified output.
 
 ## Approach and logic
-Sanket splits the work between AI and fixed rules:
+Sanket splits the work between AI and fixed rules (a neuro-symbolic design):
 
-- **Gemini reads.** It turns photos, voice and text into structured facts, each with the exact words it came from, and then a second Gemini call audits those facts against the raw inputs.
+- **Gemini reads, in two passes.** The first call turns photos, voice and text into structured facts, each with the exact words it came from. A second, independent call audits those facts against the raw inputs.
 - **Code decides.** Triage, drug interactions, allergy clashes, the SBAR handoff, the QR code and the FHIR record all come from deterministic code and human-readable data files (`data/*.json`), never from Gemini.
-- **A person confirms.** Anything not clearly verified must be accepted or removed by the user before a handoff can be made.
+- **A person confirms (a hard lock).** Anything not clearly verified, and every conflict between sources, must be decided by the user before the handoff button unlocks. The server rebuilds the safety report from the confirmed facts, so the handoff never depends on unconfirmed AI output.
 
 The decisions depend on the patient's context: the same symptom leads to different advice depending on the medicines found (for example, a head injury on a blood thinner is RED), the patient's age (rules for infants and older adults), pregnancy, measured vitals (blood sugar, BP, SpO2, temperature) and known allergies. Rules can only raise urgency, never lower it.
 
-## How it works
+## How the solution works
 
 ```mermaid
 flowchart LR
@@ -81,14 +82,16 @@ The live demo is hosted on Render from the same Docker image. It also deploys to
 ## Accessibility
 English and Hindi interface (the choice is remembered), semantic HTML landmarks, a skip link, labelled controls, full keyboard use with visible focus, `aria-live` progress and pending counters, status shown by **icon + text + colour** (never colour alone), 48 px touch targets, `prefers-reduced-motion`, read-aloud of the handoff, and a print stylesheet. Voice input in any language helps people who can't type in English.
 
-## Assumptions
+## Assumptions made
 - Sanket is **decision support, not diagnosis**. A person confirms every uncertain fact, and the advice is standard first aid plus "see a doctor / call 112".
 - Users are in **India**: emergency numbers 112 and 108, common Indian medicine brands, and inputs in English, Hindi or Hinglish.
 - The user has a phone or computer with a modern browser and an internet connection; Gemini is reachable from the server.
 - The medical data is a **demo set**: 74 common drugs, 25 dangerous combinations and 25 red-flag rules. Medicines outside the dictionary are flagged for the user to check, not guessed.
 - Vital-sign thresholds are standard adult first-aid thresholds (for example, blood sugar below 70 mg/dL, SpO2 below 92%).
 - Photos are of printed or handwritten documents that a person could read; images that are blurry or not medical are reported, not guessed.
-- There are no accounts and no saved history: each case stands alone, and nothing is stored on the server.
+- There are no accounts and no saved history: each case stands alone, and nothing is stored on the server. Processing is stateless and in memory; no patient data is written to disk or logs.
+- **One patient per session.** All inputs in a session are assumed to describe the same person; Sanket does not separate several patients.
+- **The browser prepares the media.** Photos you add are scaled to at most 1600 px and re-saved as JPEG, and voice notes are converted to 16 kHz mono WAV, before upload. This keeps uploads small and gives the server one audio format to check.
 - All demo patients, doctors and clinics are fictional.
 
 ## How the evaluation areas are covered
@@ -115,9 +118,9 @@ Open http://localhost:8080.
 pip install -r requirements-dev.txt
 ruff check .   # lint, including security checks
 mypy           # type check of app/
-pytest -q      # 74 tests; Gemini is faked, no key needed
+pytest -q      # 90 tests; Gemini is faked, no key needed
 ```
-The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
+The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, Gemini retry and fallback order, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
 
 GitHub Actions runs all of this on every push, then builds the Docker image and checks that `/health` answers.
 

@@ -38,7 +38,7 @@ _handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[_handler], force=True)
 log = logging.getLogger("sanket")
 
-app = FastAPI(title="Sanket", version="1.0.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Sanket", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SecurityHeaders)
 limiter = RateLimiter(config.RATE_LIMIT_PER_MIN)
 
