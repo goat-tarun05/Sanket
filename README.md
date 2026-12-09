@@ -44,7 +44,7 @@ flowchart LR
   E --> F[SBAR handoff · QR · FHIR<br/>built only from confirmed facts]
 ```
 
-1. **Capture:** record a voice note (any language), add up to 4 photos, and/or paste a message.
+1. **Capture:** record a voice note (English, Hindi or Hinglish; Gemini can also read other languages, but they are untested), add up to 4 photos, and/or paste a message.
 2. **Gemini extraction:** one multimodal call returns strict JSON (patient, medicines, allergies, conditions, symptoms, vitals), and **every fact carries its source and an exact evidence quote**. Contradictions between inputs are recorded, never silently resolved.
 3. **Verification (4 layers):**
    - **Schema guard:** output must parse into Pydantic models, with retry and a fallback model.
@@ -80,7 +80,7 @@ The live demo is hosted on Render from the same Docker image. It also deploys to
 - All rendering uses `textContent` (no HTML injection from AI output).
 
 ## Accessibility
-English and Hindi interface (the choice is remembered), semantic HTML landmarks, a skip link, labelled controls, full keyboard use with visible focus, `aria-live` progress and pending counters, status shown by **icon + text + colour** (never colour alone), 48 px touch targets, `prefers-reduced-motion`, read-aloud of the handoff, and a print stylesheet. Voice input in any language helps people who can't type in English.
+English and Hindi interface (the choice is remembered), semantic HTML landmarks, a skip link, labelled controls, full keyboard use with visible focus, `aria-live` progress and pending counters, status shown by **icon + text + colour** (never colour alone), 48 px touch targets, `prefers-reduced-motion`, read-aloud of the handoff, and a print stylesheet. Voice input in Hindi or Hinglish helps people who can't type in English.
 
 ## Assumptions made
 - Sanket is **decision support, not diagnosis**. A person confirms every uncertain fact, and the advice is standard first aid plus "see a doctor / call 112".
