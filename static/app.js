@@ -219,27 +219,80 @@ async function analyze() {
   const btn = $("analyze-btn");
   btn.disabled = true;
   $("progress").hidden = false;
-  const steps = ["prog1", "prog2", "prog3", "prog4"];
+  const steps = ["prog1", "prog2"]; // the independent check runs after the first look is shown
   let s = 0;
   $("progress-text").textContent = t(steps[0]);
   const ticker = setInterval(() => { s = Math.min(s + 1, steps.length - 1); $("progress-text").textContent = t(steps[s]); }, 6000);
+  const token = ++analyzeToken;
+  const stopProgress = () => { clearInterval(ticker); $("progress").hidden = true; };
   try {
-    const res = await fetch("/api/analyze", { method: "POST", body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : t("analyzeFailed"));
-    state.analysis = data;
-    state.decisions = {};
-    state.choices = {};
-    data.items.forEach((it) => { if (it.status === "verified") state.decisions[it.id] = "keep"; });
-    renderVerify();
-    goTo("verify");
+    const res = await fetch("/api/analyze?stream=true", { method: "POST", body: fd });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(typeof data.detail === "string" ? data.detail : t("analyzeFailed"));
+    }
+    let gotAny = false;
+    await readLines(res, (msg) => {
+      if (token !== analyzeToken) return; // a newer analysis started
+      gotAny = true;
+      if (msg.phase === "extracted") {
+        stopProgress();
+        showAnalysis(msg.data, true);
+        goTo("verify");
+      } else if (msg.phase === "verified") {
+        stopProgress();
+        const first = state.screen !== "verify";
+        showAnalysis(msg.data, false);
+        $("pending").textContent = t("checkDone") + " " + $("pending").textContent;
+        if (first) goTo("verify");
+      } else if (msg.phase === "error" && state.analysis) {
+        // Fail safe: keep the first-pass facts, but nothing counts as verified.
+        showAnalysis({ ...state.analysis, verifier_pending: false, verifier_ran: false }, false);
+        $("quality").hidden = false;
+        $("quality").prepend(el("p", {}, msg.detail));
+      }
+    });
+    if (!gotAny) throw new Error(t("analyzeFailed"));
   } catch (e) {
-    showError(e.message || t("network"));
+    if (token === analyzeToken) {
+      if (state.screen === "verify" && state.analysis && state.analysis.verifier_pending) {
+        showAnalysis({ ...state.analysis, verifier_pending: false, verifier_ran: false }, false);
+      } else showError(e.message || t("network"));
+    }
   } finally {
-    clearInterval(ticker);
+    stopProgress();
     btn.disabled = false;
-    $("progress").hidden = true;
   }
+}
+
+let analyzeToken = 0;
+
+/* Read an NDJSON response line by line as it arrives. */
+async function readLines(res, onLine) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (line) onLine(JSON.parse(line));
+    }
+    if (done) break;
+  }
+  if (buf.trim()) onLine(JSON.parse(buf));
+}
+
+function showAnalysis(data, pending) {
+  data.verifier_pending = pending;
+  state.analysis = data;
+  state.decisions = {};
+  state.choices = {};
+  if (!pending) data.items.forEach((it) => { if (it.status === "verified") state.decisions[it.id] = "keep"; });
+  renderVerify();
 }
 
 /* ---------- Verify screen ---------- */
@@ -270,6 +323,7 @@ function decisionButtons(item) {
   const removeKey = item.category === "missed" ? "dismiss" : "remove";
   const mk = (val, key) => el("button", {
     type: "button", class: "btn small secondary choice", "aria-pressed": String(d === val),
+    disabled: state.analysis.verifier_pending,
     "data-focus": `${item.id}:${val}`,
     "aria-label": `${t(key)}: ${item.label}`,
     onclick: () => { state.decisions[item.id] = val; renderVerify(); },
@@ -288,7 +342,9 @@ function renderItem(item) {
       el("span", {},
         item.high_alert ? el("span", { class: "badge alert-flag" }, t(item.category === "allergy" ? "badgeAllergy" : "badgeHighAlert")) : null,
         " ",
-        el("span", { class: `badge ${item.status}` }, t(STATUS_KEY[item.status])))),
+        state.analysis.verifier_pending
+          ? el("span", { class: "badge checking" }, t("stChecking"))
+          : el("span", { class: `badge ${item.status}` }, t(STATUS_KEY[item.status])))),
     item.detail ? el("p", { class: "item-detail" }, item.detail) : null,
     item.notes.length ? el("ul", { class: "notes" }, item.notes.map((n) => el("li", {}, translateNote(n)))) : null,
     item.evidence_quote ? el("details", {}, el("summary", {}, evidenceBits.join(" ")),
@@ -300,6 +356,7 @@ function renderConflict(c) {
   const name = `choice-${c.id}`;
   const opt = (val, text) => el("label", { class: "option" },
     el("input", { type: "radio", name, value: val, checked: state.choices[c.id] === val, "data-focus": `${c.id}:${val}`,
+                  disabled: state.analysis.verifier_pending,
                   onchange: () => { state.choices[c.id] = val; renderVerify(); } }),
     el("span", {}, text));
   return el("div", { class: "conflict-card" },
@@ -356,7 +413,8 @@ function drawVerify() {
 
   const q = $("quality");
   const issues = [...a.input_quality_issues];
-  if (!a.verifier_ran) issues.push(t("verifierDown"));
+  if (!a.verifier_ran && !a.verifier_pending) issues.push(t("verifierDown"));
+  $("checking").hidden = !a.verifier_pending;
   q.hidden = !issues.length;
   q.replaceChildren(...issues.map((i) => el("p", {}, i)));
 
@@ -381,6 +439,11 @@ function drawVerify() {
     el("p", {}, el("strong", {}, `${h.severity.toUpperCase()}: ${h.drugs.join(" + ")}`)),
     el("p", {}, h.effect), el("p", {}, (hi && h.advice_hi) || h.advice))));
 
+  if (a.verifier_pending) {
+    $("pending").textContent = t("waitCheck");
+    $("handoff-btn").disabled = true;
+    return;
+  }
   const n = pendingCount();
   $("pending").textContent = n === 0 ? t("allChecked") : (n === 1 ? t("pendingOne") : t("pendingMany", { n }));
   $("handoff-btn").disabled = n > 0;

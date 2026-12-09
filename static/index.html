@@ -89,6 +89,11 @@
       <h1 id="verify-title" tabindex="-1" data-i18n="verifyTitle">Check before acting</h1>
       <div id="triage-banner" class="triage" role="status"></div>
       <p id="summary" class="lead"></p>
+      <div id="checking" class="alert info checking" role="status" hidden>
+        <div class="spinner small" aria-hidden="true"></div>
+        <p><strong data-i18n="checkingTitle">First look. Independent check running…</strong>
+           <span data-i18n="checkingText">Gemini is re-reading every input to confirm these facts. You can decide once it finishes.</span></p>
+      </div>
       <div id="quality" class="alert warn" hidden></div>
       <details id="transcript-box" class="card" hidden>
         <summary data-i18n="heard">What Sanket heard</summary>

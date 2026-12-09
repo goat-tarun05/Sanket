@@ -41,14 +41,16 @@ def _quote_in_source(quote: str, source: str, text: str, transcript: str) -> Opt
     return None
 
 
-def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str) -> tuple[list[ReviewItem], list[Conflict]]:
+def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str,
+                 pending: bool = False) -> tuple[list[ReviewItem], list[Conflict]]:
+    """pending=True: the auditor is still running (early preview), so no 'unavailable' note."""
     transcript = ex.audio_transcript or ""
     verdicts = {v.item_path.replace(" ", ""): v for v in (ver.verdicts if ver else [])}
     items: list[ReviewItem] = []
 
     def finish(item: ReviewItem, path: str, quote: Optional[str], source: Optional[str]) -> ReviewItem:
         status = "verified" if ver else "needs_confirmation"
-        if not ver:
+        if not ver and not pending:
             item.notes.append("Independent check unavailable. Please confirm.")
         if item.confidence is not None and item.confidence < LOW_CONFIDENCE:
             status = _worse(status, "needs_confirmation")

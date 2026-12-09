@@ -207,3 +207,12 @@ blockquote { margin: .3rem 0; padding: .4rem .7rem; background: var(--bg); borde
 .how-head { margin: 0; }
 .how-by { font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .05rem .5rem; white-space: nowrap; }
 .how-text { margin: .2rem 0 0; color: var(--muted); }
+
+/* First-look state while the independent check runs */
+.alert.info { background: var(--blue-bg); color: var(--blue); border-color: #b2ddff; }
+.alert.checking { display: flex; gap: .8rem; align-items: center; }
+.alert.checking p { margin: 0; }
+.alert.checking strong { display: block; }
+.spinner.small { width: 22px; height: 22px; border-width: 3px; flex: none; border-top-color: var(--blue); }
+.badge.checking { color: var(--blue); background: var(--blue-bg); border-color: #b2ddff; }
+.choice:disabled, .option input:disabled + span { opacity: .55; cursor: not-allowed; }

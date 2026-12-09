@@ -9,7 +9,7 @@ import uuid
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, gemini_client
@@ -66,7 +66,10 @@ async def analyze(
     images: Optional[list[UploadFile]] = File(default=None),
     audio: Optional[UploadFile] = File(default=None),
     text: str = Form(default=""),
+    stream: bool = False,
 ):
+    """Extract, verify and run the safety rules. With ?stream=true the response is NDJSON:
+    an "extracted" line as soon as the first Gemini pass is done, then a "verified" line."""
     limiter.check(request)
     started = time.perf_counter()
     rid = uuid.uuid4().hex[:12]
@@ -93,14 +96,43 @@ async def analyze(
         log.warning("extraction unavailable", extra={"request_id": rid, "error": str(e)})
         raise HTTPException(503, "The AI service is unavailable right now. Please try again, "
                                  "or call 112 if this is an emergency.")
-    verification = None
-    try:
-        verification = await gemini_client.verify(media, text, extraction)
-    except GeminiUnavailable as e:
-        # Fail safe: every item will require human confirmation.
-        log.warning("verification unavailable", extra={"request_id": rid, "error": str(e)})
 
-    items, conflicts = build_review(extraction, verification, text)
+    async def verified() -> AnalyzeResponse:
+        verification = None
+        try:
+            verification = await gemini_client.verify(media, text, extraction)
+        except GeminiUnavailable as e:
+            # Fail safe: every item will require human confirmation.
+            log.warning("verification unavailable", extra={"request_id": rid, "error": str(e)})
+        result = _build_response(extraction, verification, text)
+        log.info("analyze ok", extra={"request_id": rid, "triage": result.safety.triage, "items": len(result.items),
+                                      "images": len(images), "audio": bool(audio and audio.filename),
+                                      "latency_ms": int((time.perf_counter() - started) * 1000)})
+        return result
+
+    if not stream:
+        return await verified()
+
+    async def phases():
+        # Phase 1: first-pass facts and the rules-engine triage, shown while the auditor runs.
+        first = _build_response(extraction, None, text, pending=True)
+        yield json.dumps({"phase": "extracted", "data": first.model_dump()}, ensure_ascii=False) + "\n"
+        # Phase 2: the complete, independently checked result.
+        try:
+            final = await verified()
+        except Exception as e:  # headers are already sent, so report the error in-stream
+            log.error("stream phase 2 failed", extra={"request_id": rid, "error": type(e).__name__})
+            yield json.dumps({"phase": "error", "detail": "The independent check failed. Please try again, "
+                                                          "or call 112 if this is an emergency."}) + "\n"
+            return
+        yield json.dumps({"phase": "verified", "data": final.model_dump()}, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(phases(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+def _build_response(extraction, verification, text: str, pending: bool = False) -> AnalyzeResponse:
+    items, conflicts = build_review(extraction, verification, text, pending=pending)
     raw_text = "\n".join(x for x in [extraction.audio_transcript, text] if x)
     safety = build_report(
         meds=[(m.brand_as_written, m.generic_guess) for m in extraction.medications],
@@ -110,9 +142,6 @@ async def analyze(
         age_years=extraction.patient.age_years, pregnant=extraction.patient.pregnant,
         raw_text=raw_text,
     )
-    log.info("analyze ok", extra={"request_id": rid, "triage": safety.triage, "items": len(items),
-                                  "images": len(images), "audio": bool(audio and audio.filename),
-                                  "latency_ms": int((time.perf_counter() - started) * 1000)})
     return AnalyzeResponse(
         detected_language=extraction.detected_language,
         transcript=extraction.audio_transcript, transcript_en=extraction.audio_translation_en,
@@ -121,8 +150,8 @@ async def analyze(
         input_quality_issues=extraction.input_quality_issues,
         reliability=verification.overall_reliability if verification else "low",
         items=items, conflicts=conflicts, safety=safety, raw_text=raw_text,
-        verifier_ran=verification is not None,
-        checks=check_stats(extraction, verification, text, items, conflicts),
+        verifier_ran=verification is not None, verifier_pending=pending,
+        checks=None if pending else check_stats(extraction, verification, text, items, conflicts),
     )
 
 

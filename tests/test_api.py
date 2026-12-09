@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -99,6 +101,51 @@ def test_verifier_failure_fails_safe(client, monkeypatch):
     body = client.post("/api/analyze", data={"text": VOICE}).json()
     assert body["verifier_ran"] is False
     assert all(i["status"] != "verified" for i in body["items"])
+
+
+def _phases(r):
+    return [json.loads(line) for line in r.text.splitlines() if line.strip()]
+
+
+def test_stream_sends_first_look_then_verified(client):
+    r = client.post("/api/analyze?stream=true", data={"text": VOICE},
+                    files=[("images", ("a.png", PNG, "image/png"))])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-ndjson")
+    first, final = _phases(r)
+    assert first["phase"] == "extracted" and final["phase"] == "verified"
+    assert first["data"]["verifier_pending"] is True and first["data"]["checks"] is None
+    assert all(i["status"] != "verified" for i in first["data"]["items"])  # nothing verified early
+    assert first["data"]["safety"]["triage"] == "AMBER"                   # rules run on the first look
+    assert final["data"]["verifier_pending"] is False and final["data"]["verifier_ran"] is True
+    assert any(i["status"] == "verified" for i in final["data"]["items"])
+
+
+def test_stream_verifier_failure_fails_safe(client, monkeypatch):
+    async def boom(media, text, ex):
+        raise GeminiUnavailable("down")
+
+    monkeypatch.setattr(gemini_client, "verify", boom)
+    final = _phases(client.post("/api/analyze?stream=true", data={"text": VOICE}))[-1]
+    assert final["phase"] == "verified" and final["data"]["verifier_ran"] is False
+    assert all(i["status"] != "verified" for i in final["data"]["items"])
+
+
+def test_stream_unexpected_error_is_reported_in_stream(client, monkeypatch):
+    async def crash(media, text, ex):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(gemini_client, "verify", crash)
+    phases = _phases(client.post("/api/analyze?stream=true", data={"text": VOICE}))
+    assert [p["phase"] for p in phases] == ["extracted", "error"] and "112" in phases[1]["detail"]
+
+
+def test_stream_extraction_failure_is_plain_503(client, monkeypatch):
+    async def boom(media, text):
+        raise GeminiUnavailable("down")
+
+    monkeypatch.setattr(gemini_client, "extract", boom)
+    r = client.post("/api/analyze?stream=true", data={"text": "fever"})
+    assert r.status_code == 503 and "112" in r.json()["detail"]
 
 
 def test_review_without_verifier_needs_confirmation():

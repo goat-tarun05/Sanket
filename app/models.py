@@ -195,6 +195,7 @@ class AnalyzeResponse(BaseModel):
     safety: SafetyReport
     raw_text: str
     verifier_ran: bool
+    verifier_pending: bool = False
     checks: Optional[CheckStats] = None
 
 
