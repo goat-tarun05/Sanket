@@ -216,3 +216,8 @@ blockquote { margin: .3rem 0; padding: .4rem .7rem; background: var(--bg); borde
 .spinner.small { width: 22px; height: 22px; border-width: 3px; flex: none; border-top-color: var(--blue); }
 .badge.checking { color: var(--blue); background: var(--blue-bg); border-color: #b2ddff; }
 .choice:disabled, .option input:disabled + span { opacity: .55; cursor: not-allowed; }
+
+/* Labelled demo backup */
+.alert.backup { background: #f4f3ff; color: #3e1c96; border-color: #bdb4fe; }
+.alert.backup strong { display: block; }
+.backup-tag { color: #3e1c96; font-weight: 700; }

@@ -1,0 +1,246 @@
+{
+ "_note": "Saved output of a real Gemini run, shown only as a labelled backup when Gemini is unavailable.",
+ "case_id": "case3_confused_diabetic",
+ "fingerprint": "10bdf125ca7fd75b1ea0a4ce1351dbcc8ed84478b709915b59148d6b9551977f",
+ "recorded_at": "2026-12-09T14:30:28+00:00",
+ "models": [
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite"
+ ],
+ "extraction": {
+  "detected_language": "Hindi/English",
+  "audio_transcript": null,
+  "audio_translation_en": null,
+  "input_quality_issues": [],
+  "patient": {
+   "name": "Mr. Sharma",
+   "age_years": 72.0,
+   "sex": "M",
+   "pregnant": false
+  },
+  "medications": [
+   {
+    "brand_as_written": "Inj Human Mixtard 30/70",
+    "generic_guess": "Insulin 30/70",
+    "dose": "20 U before breakfast, 16 U before dinner",
+    "frequency": "Twice daily",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "20 U before bkfst, 16 U before dinner",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Mixtard",
+    "generic_guess": "Insulin 30/70",
+    "dose": "20 units",
+    "frequency": "Twice daily",
+    "possibly_outdated": false,
+    "source": "text",
+    "evidence_quote": "mixtard 20 units subah sham",
+    "confidence": 0.9
+   },
+   {
+    "brand_as_written": "Tab Amaryl 2mg",
+    "generic_guess": "Glimepiride",
+    "dose": "2mg",
+    "frequency": "1 OD before breakfast",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Amaryl 2mg - 1 OD before bkfst",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Tab Glycomet 500",
+    "generic_guess": "Metformin",
+    "dose": "500mg",
+    "frequency": "1 BD",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Glycomet 500 - 1 BD",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Tab Met XL 25",
+    "generic_guess": "Metoprolol",
+    "dose": "25mg",
+    "frequency": "1 OD",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Met XL 25 - 1 OD",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Tab Ciplox 500",
+    "generic_guess": "Ciprofloxacin",
+    "dose": "500mg",
+    "frequency": "BD",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Ciplox 500 BD x 5d",
+    "confidence": 1.0
+   }
+  ],
+  "allergies": [],
+  "conditions": [
+   {
+    "name": "Diabetes",
+    "source": "image:1",
+    "evidence_quote": "Sugar Care Diabetes Centre",
+    "confidence": 1.0
+   },
+   {
+    "name": "UTI",
+    "source": "image:1",
+    "evidence_quote": "(UTI)",
+    "confidence": 1.0
+   }
+  ],
+  "symptoms": [
+   {
+    "name": "confusion",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "ajeeb baatein kar rahe hai, mujhe pehchaan bhi nahi rahe theek se",
+    "confidence": 1.0
+   },
+   {
+    "name": "sweating",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "bahut pasina aa raha hai",
+    "confidence": 1.0
+   },
+   {
+    "name": "tremor",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "haath kaanp rahe",
+    "confidence": 1.0
+   }
+  ],
+  "vitals": [],
+  "conflicts": [
+   {
+    "field": "Insulin dose",
+    "side_a": "20 U before breakfast, 16 U before dinner",
+    "side_a_source": "image:1",
+    "side_b": "20 units subah sham",
+    "side_b_source": "text"
+   }
+  ],
+  "situation_summary": "The patient is a 72-year-old male experiencing confusion, sweating, and tremors. He has not eaten dinner. He is a diabetic on insulin and other medications.",
+  "situation_summary_hi": "मरीज़ की उम्र 72 साल है। उन्हें उलझन हो रही है, पसीना आ रहा है और हाथ कांप रहे हैं। उन्होंने रात का खाना नहीं खाया है। वे डायबिटीज़ के मरीज़ हैं और इंसुलिन व अन्य दवाएं ले रहे हैं।"
+ },
+ "verification": {
+  "verdicts": [
+   {
+    "item_path": "patient.name",
+    "verdict": "supported",
+    "found_quote": "Mr. Sharma",
+    "correction": null,
+    "reason": "Matches the prescription header."
+   },
+   {
+    "item_path": "patient.age_years",
+    "verdict": "supported",
+    "found_quote": "72",
+    "correction": null,
+    "reason": "Matches the prescription header and text message."
+   },
+   {
+    "item_path": "patient.sex",
+    "verdict": "supported",
+    "found_quote": "72 M",
+    "correction": null,
+    "reason": "Matches the prescription header."
+   },
+   {
+    "item_path": "medications[0]",
+    "verdict": "supported",
+    "found_quote": "20 U before bkfst, 16 U before dinner",
+    "correction": null,
+    "reason": "Matches the prescription document."
+   },
+   {
+    "item_path": "medications[1]",
+    "verdict": "contradicted",
+    "found_quote": "mixtard 20 units subah sham",
+    "correction": "20 U before breakfast, 16 U before dinner",
+    "reason": "The text message claims 20 units twice daily (40 units total), while the prescription specifies 20 units morning and 16 units evening (36 units total)."
+   },
+   {
+    "item_path": "medications[2]",
+    "verdict": "supported",
+    "found_quote": "Tab Amaryl 2mg - 1 OD before bkfst",
+    "correction": null,
+    "reason": "Matches the prescription document."
+   },
+   {
+    "item_path": "medications[3]",
+    "verdict": "supported",
+    "found_quote": "Tab Glycomet 500 - 1 BD",
+    "correction": null,
+    "reason": "Matches the prescription document."
+   },
+   {
+    "item_path": "medications[4]",
+    "verdict": "supported",
+    "found_quote": "Tab Met XL 25 - 1 OD",
+    "correction": null,
+    "reason": "Matches the prescription document."
+   },
+   {
+    "item_path": "medications[5]",
+    "verdict": "supported",
+    "found_quote": "Tab Ciplox 500 BD x 5d",
+    "correction": null,
+    "reason": "Matches the prescription document."
+   },
+   {
+    "item_path": "conditions[0]",
+    "verdict": "supported",
+    "found_quote": "Sugar Care Diabetes Centre",
+    "correction": null,
+    "reason": "Implied by the clinic name and medication list."
+   },
+   {
+    "item_path": "conditions[1]",
+    "verdict": "supported",
+    "found_quote": "(UTI)",
+    "correction": null,
+    "reason": "Matches the prescription note."
+   },
+   {
+    "item_path": "symptoms[0]",
+    "verdict": "supported",
+    "found_quote": "ajeeb baatein kar rahe hai, mujhe pehchaan bhi nahi rahe theek se",
+    "correction": null,
+    "reason": "Matches the text message."
+   },
+   {
+    "item_path": "symptoms[1]",
+    "verdict": "supported",
+    "found_quote": "bahut pasina aa raha hai",
+    "correction": null,
+    "reason": "Matches the text message."
+   },
+   {
+    "item_path": "symptoms[2]",
+    "verdict": "supported",
+    "found_quote": "haath kaanp rahe",
+    "correction": null,
+    "reason": "Matches the text message."
+   }
+  ],
+  "missed_items": [
+   {
+    "category": "other",
+    "description": "Missed meal (dinner)",
+    "source": "text",
+    "quote": "aunty bol rahi raat ka khana nahi khaya unhone"
+   }
+  ],
+  "additional_conflicts": [],
+  "overall_reliability": "high"
+ }
+}

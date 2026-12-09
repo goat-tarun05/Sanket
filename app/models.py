@@ -196,6 +196,8 @@ class AnalyzeResponse(BaseModel):
     raw_text: str
     verifier_ran: bool
     verifier_pending: bool = False
+    # Set only when a demo case fell back to a saved real-Gemini result: {"case_id", "recorded_at"}.
+    demo_backup: Optional[dict] = None
     checks: Optional[CheckStats] = None
 
 

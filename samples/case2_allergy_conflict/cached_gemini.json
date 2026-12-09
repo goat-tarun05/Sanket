@@ -1,0 +1,239 @@
+{
+ "_note": "Saved output of a real Gemini run, shown only as a labelled backup when Gemini is unavailable.",
+ "case_id": "case2_allergy_conflict",
+ "fingerprint": "3e9ea5b96ac6fcc0dfc77f5ff190962ce5485112d2b8d5a9168a86595d43cf29",
+ "recorded_at": "2026-12-09T14:28:30+00:00",
+ "models": [
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite"
+ ],
+ "extraction": {
+  "detected_language": "Hindi",
+  "audio_transcript": "Mummy ko teen din se bukhaar hai, khaansi aur gala bhi kharab hai. Aaj clinic gaye the, doctor ne dawai likh di hai, photo bhej raha hoon. Unko koi allergy-wallergy nahi hai. Bas thyroid ki goli leti hain. Chemist se dawai le aaun?",
+  "audio_translation_en": "Mom has had a fever for three days, a cough, and a sore throat. We went to the clinic today, the doctor prescribed medicine, I am sending a photo. She doesn't have any allergies. She just takes thyroid pills. Should I get the medicine from the chemist?",
+  "input_quality_issues": [],
+  "patient": {
+   "name": "Sunita Sharma",
+   "age_years": 45.0,
+   "sex": "F",
+   "pregnant": null
+  },
+  "medications": [
+   {
+    "brand_as_written": "Clindamycin",
+    "generic_guess": "Clindamycin",
+    "dose": "300 mg",
+    "frequency": "TDS x 5 days",
+    "possibly_outdated": true,
+    "source": "image:1",
+    "evidence_quote": "Cap Clindamycin 300 mg TDS x 5 days",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Thyronorm",
+    "generic_guess": "Levothyroxine",
+    "dose": "50 mcg",
+    "frequency": "OD (empty stomach)",
+    "possibly_outdated": true,
+    "source": "image:1",
+    "evidence_quote": "Tab Thyronorm 50 mcg OD (empty stomach)",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Augmentin 625",
+    "generic_guess": "Amoxicillin and Clavulanate",
+    "dose": "1",
+    "frequency": "BD x 5 days",
+    "possibly_outdated": false,
+    "source": "image:2",
+    "evidence_quote": "1) Tab Augmentin 625 - 1 BD x 5 days",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Dolo 650",
+    "generic_guess": "Paracetamol",
+    "dose": "650 mg",
+    "frequency": "SOS for fever",
+    "possibly_outdated": false,
+    "source": "image:2",
+    "evidence_quote": "2) Tab Dolo 650 - SOS for fever",
+    "confidence": 1.0
+   },
+   {
+    "brand_as_written": "Ascoril LS",
+    "generic_guess": "Ambroxol, Guaiphenesin, Levosalbutamol",
+    "dose": "10 ml",
+    "frequency": "TDS",
+    "possibly_outdated": false,
+    "source": "image:2",
+    "evidence_quote": "3) Syp Ascoril LS - 10 ml TDS",
+    "confidence": 1.0
+   }
+  ],
+  "allergies": [
+   {
+    "substance": "Penicillin group (Ampicillin)",
+    "reaction": "rash, lip swelling",
+    "source": "image:1",
+    "evidence_quote": "ALLERGY: PENICILLIN GROUP (Ampicillin) Reaction: rash, lip swelling - AVOID",
+    "confidence": 1.0
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Hypothyroidism",
+    "source": "image:1",
+    "evidence_quote": "Known conditions: Hypothyroidism",
+    "confidence": 1.0
+   }
+  ],
+  "symptoms": [
+   {
+    "name": "fever",
+    "onset_time": "3 days",
+    "source": "image:2",
+    "evidence_quote": "c/o fever x3 days",
+    "confidence": 1.0
+   },
+   {
+    "name": "cough",
+    "onset_time": null,
+    "source": "image:2",
+    "evidence_quote": "cough",
+    "confidence": 1.0
+   },
+   {
+    "name": "sore throat",
+    "onset_time": null,
+    "source": "image:2",
+    "evidence_quote": "sore throat",
+    "confidence": 1.0
+   }
+  ],
+  "vitals": [],
+  "conflicts": [
+   {
+    "field": "allergies",
+    "side_a": "Penicillin group (Ampicillin) allergy",
+    "side_a_source": "image:1",
+    "side_b": "No allergies",
+    "side_b_source": "text"
+   }
+  ],
+  "situation_summary": "The patient has a fever, cough, and sore throat. She has a documented allergy to Penicillin (Ampicillin) in her medical history, which contradicts the statement in the text input. She is currently prescribed Augmentin, which is a penicillin-type antibiotic. Please consult a doctor before starting this medication.",
+  "situation_summary_hi": "मरीज़ को बुखार, खांसी और गले में खराश है। पुराने दस्तावेज़ों में Penicillin (Ampicillin) से एलर्जी बताई गई है, जो कि आपके द्वारा दी गई जानकारी से अलग है। नई पर्ची में Augmentin लिखी गई है, जो कि Penicillin ग्रुप की दवा है। कृपया यह दवा शुरू करने से पहले डॉक्टर से बात करें।"
+ },
+ "verification": {
+  "verdicts": [
+   {
+    "item_path": "patient.name",
+    "verdict": "supported",
+    "found_quote": "Name : Sunita Sharma (fictional)",
+    "correction": null,
+    "reason": "The name matches the discharge summary."
+   },
+   {
+    "item_path": "patient.age_years",
+    "verdict": "supported",
+    "found_quote": "Age/Sex: 45 / F",
+    "correction": null,
+    "reason": "The age matches the discharge summary."
+   },
+   {
+    "item_path": "patient.sex",
+    "verdict": "supported",
+    "found_quote": "Age/Sex: 45 / F",
+    "correction": null,
+    "reason": "The sex matches the discharge summary."
+   },
+   {
+    "item_path": "medications[0]",
+    "verdict": "supported",
+    "found_quote": "Cap Clindamycin 300 mg TDS x 5 days",
+    "correction": null,
+    "reason": "Matches discharge summary."
+   },
+   {
+    "item_path": "medications[1]",
+    "verdict": "supported",
+    "found_quote": "Tab Thyronorm 50 mcg OD (empty stomach)",
+    "correction": null,
+    "reason": "Matches discharge summary."
+   },
+   {
+    "item_path": "medications[2]",
+    "verdict": "supported",
+    "found_quote": "1) Tab Augmentin 625 - 1 BD x 5 days",
+    "correction": null,
+    "reason": "Matches prescription."
+   },
+   {
+    "item_path": "medications[3]",
+    "verdict": "supported",
+    "found_quote": "2) Tab Dolo 650 - SOS for fever",
+    "correction": null,
+    "reason": "Matches prescription."
+   },
+   {
+    "item_path": "medications[4]",
+    "verdict": "supported",
+    "found_quote": "3) Syp Ascoril LS - 10 ml TDS",
+    "correction": null,
+    "reason": "Matches prescription."
+   },
+   {
+    "item_path": "allergies[0]",
+    "verdict": "supported",
+    "found_quote": "ALLERGY: PENICILLIN GROUP (Ampicillin) Reaction: rash, lip swelling - AVOID",
+    "correction": null,
+    "reason": "Matches discharge summary."
+   },
+   {
+    "item_path": "conditions[0]",
+    "verdict": "supported",
+    "found_quote": "Known conditions: Hypothyroidism",
+    "correction": null,
+    "reason": "Matches discharge summary."
+   },
+   {
+    "item_path": "symptoms[0]",
+    "verdict": "supported",
+    "found_quote": "c/o fever x3 days",
+    "correction": null,
+    "reason": "Matches prescription."
+   },
+   {
+    "item_path": "symptoms[1]",
+    "verdict": "supported",
+    "found_quote": "cough",
+    "correction": null,
+    "reason": "Matches prescription."
+   },
+   {
+    "item_path": "symptoms[2]",
+    "verdict": "supported",
+    "found_quote": "sore throat",
+    "correction": null,
+    "reason": "Matches prescription."
+   }
+  ],
+  "missed_items": [],
+  "additional_conflicts": [
+   {
+    "field": "allergies",
+    "side_a": "Penicillin group (Ampicillin) allergy",
+    "side_a_source": "image:1",
+    "side_b": "No allergies",
+    "side_b_source": "text"
+   },
+   {
+    "field": "medication safety",
+    "side_a": "Patient has a documented Penicillin allergy",
+    "side_a_source": "image:1",
+    "side_b": "Patient prescribed Augmentin (Amoxicillin/Clavulanate), which is a penicillin-class antibiotic",
+    "side_b_source": "image:2"
+   }
+  ],
+  "overall_reliability": "high"
+ }
+}

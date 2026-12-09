@@ -1,0 +1,248 @@
+{
+ "_note": "Saved output of a real Gemini run, shown only as a labelled backup when Gemini is unavailable.",
+ "case_id": "case1_fall_on_blood_thinner",
+ "fingerprint": "2c703910c45e6ec240bcdbf052d7cc67f0b891a386308570ac45e34a4ee6e264",
+ "recorded_at": "2026-12-09T14:28:50+00:00",
+ "models": [
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite"
+ ],
+ "extraction": {
+  "detected_language": "Hindi",
+  "audio_transcript": null,
+  "audio_translation_en": null,
+  "input_quality_issues": [],
+  "patient": {
+   "name": "Ramesh Kumar",
+   "age_years": 68.0,
+   "sex": "M",
+   "pregnant": null
+  },
+  "medications": [
+   {
+    "brand_as_written": "Uniwarfin 5mg",
+    "generic_guess": "Warfarin",
+    "dose": "5mg",
+    "frequency": "1 OD (night)",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Uniwarfin 5mg - 1 OD (night)",
+    "confidence": 0.95
+   },
+   {
+    "brand_as_written": "Telma 40",
+    "generic_guess": "Telmisartan",
+    "dose": "40 mg",
+    "frequency": "1 OD",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Telma 40 - 1 OD",
+    "confidence": 0.95
+   },
+   {
+    "brand_as_written": "Glycomet 500",
+    "generic_guess": "Metformin",
+    "dose": "500 mg",
+    "frequency": "1 BD after food",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Glycomet 500 - 1 BD after food",
+    "confidence": 0.95
+   },
+   {
+    "brand_as_written": "Pan 40",
+    "generic_guess": "Pantoprazole",
+    "dose": "40 mg",
+    "frequency": "1 OD before bkfst",
+    "possibly_outdated": false,
+    "source": "image:1",
+    "evidence_quote": "Tab Pan 40 - 1 OD before bkfst",
+    "confidence": 0.95
+   },
+   {
+    "brand_as_written": "Combiflam",
+    "generic_guess": "Ibuprofen / Paracetamol",
+    "dose": null,
+    "frequency": null,
+    "possibly_outdated": false,
+    "source": "text",
+    "evidence_quote": "kal ghutne ke dard ke liye maine unhe Combiflam di thi",
+    "confidence": 0.9
+   }
+  ],
+  "allergies": [],
+  "conditions": [
+   {
+    "name": "Atrial Fibrillation",
+    "source": "image:1",
+    "evidence_quote": "Dx: AF",
+    "confidence": 0.9
+   },
+   {
+    "name": "Hypertension",
+    "source": "image:1",
+    "evidence_quote": "HTN",
+    "confidence": 0.95
+   },
+   {
+    "name": "Type 2 Diabetes Mellitus",
+    "source": "image:1",
+    "evidence_quote": "T2DM",
+    "confidence": 0.95
+   }
+  ],
+  "symptoms": [
+   {
+    "name": "fall",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "papa bathroom mein gir gaye",
+    "confidence": 0.95
+   },
+   {
+    "name": "head injury",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "sir pe peeche chot lagi hai",
+    "confidence": 0.95
+   },
+   {
+    "name": "drowsiness",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "unko bahut neend aa rahi hai",
+    "confidence": 0.95
+   },
+   {
+    "name": "nausea",
+    "onset_time": null,
+    "source": "text",
+    "evidence_quote": "ek baar ulti bhi hui hai",
+    "confidence": 0.95
+   }
+  ],
+  "vitals": [],
+  "conflicts": [],
+  "situation_summary": "Ramesh Kumar (68M) fell in the bathroom, suffered a head injury, and is now very drowsy with one episode of vomiting. He takes blood thinners (Uniwarfin) along with medicines for BP and diabetes, and was given Combiflam yesterday.",
+  "situation_summary_hi": "रमेश कुमार (68 वर्ष) बाथरूम में गिर गए थे, उनके सिर में चोट लगी है, और अब उन्हें बहुत नींद आ रही है और एक बार उल्टी हुई है। वह खून पतला करने की दवा (Uniwarfin) और बीपी व शुगर की दवाएं लेते हैं, और कल उन्हें Combiflam दी गई थी।"
+ },
+ "verification": {
+  "verdicts": [
+   {
+    "item_path": "patient.name",
+    "verdict": "supported",
+    "found_quote": "Ramesh Kumar",
+    "correction": null,
+    "reason": "Matches the patient name on the prescription."
+   },
+   {
+    "item_path": "patient.age_years",
+    "verdict": "supported",
+    "found_quote": "68 M",
+    "correction": null,
+    "reason": "Matches the age on the prescription."
+   },
+   {
+    "item_path": "patient.sex",
+    "verdict": "supported",
+    "found_quote": "68 M",
+    "correction": null,
+    "reason": "Matches the sex on the prescription."
+   },
+   {
+    "item_path": "medications[0]",
+    "verdict": "supported",
+    "found_quote": "Tab Uniwarfin 5mg - 1 OD (night)",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "medications[1]",
+    "verdict": "supported",
+    "found_quote": "Tab Telma 40 - 1 OD",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "medications[2]",
+    "verdict": "supported",
+    "found_quote": "Tab Glycomet 500 - 1 BD after food",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "medications[3]",
+    "verdict": "supported",
+    "found_quote": "Tab Pan 40 - 1 OD before bkfst",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "medications[4]",
+    "verdict": "supported",
+    "found_quote": "kal ghutne ke dard ke liye maine unhe Combiflam di thi",
+    "correction": null,
+    "reason": "Correctly extracted from the voice transcript."
+   },
+   {
+    "item_path": "conditions[0]",
+    "verdict": "supported",
+    "found_quote": "Dx: AF",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "conditions[1]",
+    "verdict": "supported",
+    "found_quote": "HTN",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "conditions[2]",
+    "verdict": "supported",
+    "found_quote": "T2DM",
+    "correction": null,
+    "reason": "Correctly extracted from the prescription."
+   },
+   {
+    "item_path": "symptoms[0]",
+    "verdict": "supported",
+    "found_quote": "papa bathroom mein gir gaye",
+    "correction": null,
+    "reason": "Correctly extracted from the voice transcript."
+   },
+   {
+    "item_path": "symptoms[1]",
+    "verdict": "supported",
+    "found_quote": "sir pe peeche chot lagi hai",
+    "correction": null,
+    "reason": "Correctly extracted from the voice transcript."
+   },
+   {
+    "item_path": "symptoms[2]",
+    "verdict": "supported",
+    "found_quote": "unko bahut neend aa rahi hai",
+    "correction": null,
+    "reason": "Correctly extracted from the voice transcript."
+   },
+   {
+    "item_path": "symptoms[3]",
+    "verdict": "supported",
+    "found_quote": "ek baar ulti bhi hui hai",
+    "correction": null,
+    "reason": "Correctly extracted from the voice transcript."
+   }
+  ],
+  "missed_items": [
+   {
+    "category": "symptom",
+    "description": "bleeding from head injury",
+    "source": "text",
+    "quote": "Thoda khoon nikla tha, ab ruk gaya hai."
+   }
+  ],
+  "additional_conflicts": [],
+  "overall_reliability": "high"
+ }
+}

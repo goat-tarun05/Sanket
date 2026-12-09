@@ -1,6 +1,7 @@
 """Sanket API: chaos in, clarity out."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import sys
@@ -12,7 +13,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, gemini_client
+from . import config, demo_cache, gemini_client
 from .gemini_client import GeminiUnavailable, MediaPart
 from .handoff import build_handoff
 from .models import AnalyzeResponse, HandoffRequest, HandoffResponse
@@ -90,18 +91,46 @@ async def analyze(
     if not media and not text:
         raise HTTPException(400, "Add a photo, a voice note or some text first.")
 
+    # Exact demo-case inputs may fall back to a labelled saved Gemini result (see demo_cache.py).
+    backup = demo_cache.find(demo_cache.fingerprint(
+        [m.data for m in media if m.label.startswith("image")],
+        next((m.data for m in media if m.label == "audio"), None), text))
+
+    def backup_response(reason: str) -> AnalyzeResponse:
+        log.warning("using demo backup", extra={"request_id": rid, "error": reason})
+        result = _build_response(backup.extraction, backup.verification, text)
+        result.demo_backup = {"case_id": backup.case_id, "recorded_at": backup.recorded_at}
+        return result
+
+    async def call(coro):
+        """Demo inputs get a deadline so a slow Gemini never stalls a live demo."""
+        return await (asyncio.wait_for(coro, demo_cache.DEADLINE_S) if backup else coro)
+
+    extraction = None
     try:
-        extraction = await gemini_client.extract(media, text)
-    except GeminiUnavailable as e:
-        log.warning("extraction unavailable", extra={"request_id": rid, "error": str(e)})
-        raise HTTPException(503, "The AI service is unavailable right now. Please try again, "
-                                 "or call 112 if this is an emergency.")
+        extraction = await call(gemini_client.extract(media, text))
+    except (GeminiUnavailable, asyncio.TimeoutError) as e:
+        if not backup:
+            log.warning("extraction unavailable", extra={"request_id": rid, "error": str(e)})
+            raise HTTPException(503, "The AI service is unavailable right now. Please try again, "
+                                     "or call 112 if this is an emergency.")
+        early = backup_response(f"extraction: {type(e).__name__}")
+        if not stream:
+            return early
+
+        async def only_backup():
+            yield json.dumps({"phase": "verified", "data": early.model_dump()}, ensure_ascii=False) + "\n"
+
+        return StreamingResponse(only_backup(), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-store"})
 
     async def verified() -> AnalyzeResponse:
         verification = None
         try:
-            verification = await gemini_client.verify(media, text, extraction)
-        except GeminiUnavailable as e:
+            verification = await call(gemini_client.verify(media, text, extraction))
+        except (GeminiUnavailable, asyncio.TimeoutError) as e:
+            if backup:
+                return backup_response(f"verification: {type(e).__name__}")
             # Fail safe: every item will require human confirmation.
             log.warning("verification unavailable", extra={"request_id": rid, "error": str(e)})
         result = _build_response(extraction, verification, text)

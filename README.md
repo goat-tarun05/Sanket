@@ -40,6 +40,8 @@ flowchart LR
 ## The demo moment
 Load the demo case **"Allergy nobody remembered"**: the voice note says *"koi allergy nahi hai"*, a 2019 discharge summary says **penicillin allergy**, and today's prescription has **Augmentin** (a penicillin). Sanket shows the conflict, flags a critical allergy clash, and blocks the handoff until a human resolves it.
 
+**Demo backup.** Each demo case has a saved result from a real Gemini run (`samples/<case>/cached_gemini.json`). It is used only when the inputs match a demo case byte for byte *and* Gemini fails or takes longer than 30 s (`DEMO_BACKUP_AFTER_S`). The screen then says so in a labelled box. Real cases never match, so they always go to Gemini or fail safely. Turn it off with `DEMO_BACKUP=0`. To refresh the saved results after changing a case or a prompt, run `python -m scripts.record_demo_cache`.
+
 ## Google services used
 | Service | Use |
 |---|---|

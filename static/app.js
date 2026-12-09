@@ -242,8 +242,9 @@ async function analyze() {
       } else if (msg.phase === "verified") {
         stopProgress();
         const first = state.screen !== "verify";
+        const hadFirstLook = !!(state.analysis && state.analysis.verifier_pending);
         showAnalysis(msg.data, false);
-        $("pending").textContent = t("checkDone") + " " + $("pending").textContent;
+        if (hadFirstLook && !msg.data.demo_backup) $("pending").textContent = t("checkDone") + " " + $("pending").textContent;
         if (first) goTo("verify");
       } else if (msg.phase === "error" && state.analysis) {
         // Fail safe: keep the first-pass facts, but nothing counts as verified.
@@ -414,6 +415,12 @@ function drawVerify() {
   const q = $("quality");
   const issues = [...a.input_quality_issues];
   if (!a.verifier_ran && !a.verifier_pending) issues.push(t("verifierDown"));
+  const bk = $("backup-note");
+  bk.hidden = !a.demo_backup;
+  if (a.demo_backup) {
+    const when = new Date(a.demo_backup.recorded_at).toLocaleString(LANG === "hi" ? "hi-IN" : "en-IN");
+    bk.replaceChildren(el("strong", {}, t("backupTitle")), el("span", {}, t("backupText", { n: when })));
+  }
   $("checking").hidden = !a.verifier_pending;
   q.hidden = !issues.length;
   q.replaceChildren(...issues.map((i) => el("p", {}, i)));
@@ -518,6 +525,7 @@ function renderHandoff() {
   $("sbar").replaceChildren(...[
     banner,
     hi ? el("p", { class: "doctor-label" }, t("doctorTitle")) : null,
+    state.analysis && state.analysis.demo_backup ? el("p", { class: "meta backup-tag" }, t("backupTitle")) : null,
     el("p", { class: "meta" }, t("generated", { n: new Date(h.generated_at).toLocaleString(hi ? "hi-IN" : "en-IN") })),
     ...section("situation", t("sbarS")), ...section("background", t("sbarB")),
     ...section("assessment", t("sbarA")), ...section("recommendation", t("sbarR")),
