@@ -212,6 +212,16 @@ def test_review_passes_outdated_flag_to_the_ui():
     assert True in meds.values() and False in meds.values()
 
 
+def test_handoff_lists_each_condition_once(client):
+    req = {"patient": {"sex": "F"}, "conditions": ["Hypothyroidism", "hypothyroidism ", "Asthma"],
+           "symptoms": ["fever", "Fever", "cough"]}
+    body = client.post("/api/handoff", json=req).json()
+    assert "Conditions: Hypothyroidism, Asthma" in body["sbar"]["background"]
+    assert "Symptoms: fever, cough" in body["sbar"]["situation"]
+    conds = [e for e in body["fhir"]["entry"] if e["resource"]["resourceType"] == "Condition"]
+    assert len(conds) == 2
+
+
 def test_handoff_recomputes_safety(client):
     req = {"patient": {"sex": "M", "age_years": 68}, "medications": [{"brand": "Uniwarfin"}],
            "symptoms": ["head injury"]}

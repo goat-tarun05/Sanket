@@ -77,7 +77,21 @@ def _fhir(req: HandoffRequest) -> dict:
             "timestamp": datetime.now(timezone.utc).isoformat(), "entry": entries}
 
 
+def _unique(items: list[str]) -> list[str]:
+    """Drop repeats (case and spacing ignored), keeping the first spelling and the order."""
+    seen: set[str] = set()
+    out = []
+    for x in items:
+        key = " ".join(x.lower().split())
+        if key and key not in seen:
+            seen.add(key)
+            out.append(x)
+    return out
+
+
 def build_handoff(req: HandoffRequest) -> HandoffResponse:
+    # The same condition or symptom often appears in two documents; list it once.
+    req = req.model_copy(update={"conditions": _unique(req.conditions), "symptoms": _unique(req.symptoms)})
     safety = build_report(
         meds=[(m.brand, m.generic) for m in req.medications],
         allergies=[a.substance for a in req.allergies],
