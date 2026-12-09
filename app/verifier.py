@@ -11,10 +11,10 @@ Anything not clearly verified must be confirmed by a person before handoff.
 from __future__ import annotations
 
 import re
-from typing import Optional
+from typing import Any, Optional
 
 from .config import LOW_CONFIDENCE
-from .models import CheckStats, Conflict, GxExtraction, GxVerification, ReviewItem
+from .models import CheckStats, Conflict, GxExtraction, GxVerification, ReviewItem, Status
 from .rules import lookup_drug
 
 _STATUS_RANK = {"verified": 0, "needs_confirmation": 1, "unverified": 2, "conflict": 3}
@@ -24,7 +24,7 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
 
 
-def _worse(a: str, b: str) -> str:
+def _worse(a: Status, b: Status) -> Status:
     return a if _STATUS_RANK[a] >= _STATUS_RANK[b] else b
 
 
@@ -49,7 +49,7 @@ def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str,
     items: list[ReviewItem] = []
 
     def finish(item: ReviewItem, path: str, quote: Optional[str], source: Optional[str]) -> ReviewItem:
-        status = "verified" if ver else "needs_confirmation"
+        status: Status = "verified" if ver else "needs_confirmation"
         if not ver and not pending:
             item.notes.append("Independent check unavailable. Please confirm.")
         if item.confidence is not None and item.confidence < LOW_CONFIDENCE:
@@ -138,21 +138,21 @@ def build_review(ex: GxExtraction, ver: Optional[GxVerification], text: str,
             status="verified"), f"vitals[{i}]", v.evidence_quote, v.source))
 
     if ver:
-        for i, m in enumerate(ver.missed_items):
+        for i, miss in enumerate(ver.missed_items):
             items.append(ReviewItem(
-                id=f"missed-{i}", category="missed", label=m.description, detail=m.category,
-                data={"category": m.category, "description": m.description}, source=m.source,
-                evidence_quote=m.quote, status="needs_confirmation",
+                id=f"missed-{i}", category="missed", label=miss.description, detail=miss.category,
+                data={"category": miss.category, "description": miss.description}, source=miss.source,
+                evidence_quote=miss.quote, status="needs_confirmation",
                 notes=["The auditor thinks the first pass missed this. Add it if correct."]))
 
     conflicts: list[Conflict] = []
     seen = set()
-    for c in list(ex.conflicts) + (list(ver.additional_conflicts) if ver else []):
-        key = (_squash(c.field), _squash(c.side_a)[:40], _squash(c.side_b)[:40])
+    for cf in list(ex.conflicts) + (list(ver.additional_conflicts) if ver else []):
+        key = (_squash(cf.field), _squash(cf.side_a)[:40], _squash(cf.side_b)[:40])
         if key in seen:
             continue
         seen.add(key)
-        conflicts.append(Conflict(id=f"conflict-{len(conflicts)}", **c.model_dump()))
+        conflicts.append(Conflict(id=f"conflict-{len(conflicts)}", **cf.model_dump()))
     return items, conflicts
 
 
@@ -160,7 +160,7 @@ def check_stats(ex: GxExtraction, ver: Optional[GxVerification], text: str,
                 items: list[ReviewItem], conflicts: list[Conflict]) -> CheckStats:
     """Counts per verification layer, shown in the 'How Sanket checked this' panel."""
     transcript = ex.audio_transcript or ""
-    facts = [*ex.medications, *ex.allergies, *ex.conditions, *ex.symptoms, *ex.vitals]
+    facts: list[Any] = [*ex.medications, *ex.allergies, *ex.conditions, *ex.symptoms, *ex.vitals]
     matched = missing = image_only = 0
     for f in facts:
         ok = _quote_in_source(f.evidence_quote, f.source, text, transcript)

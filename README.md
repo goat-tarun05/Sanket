@@ -1,5 +1,7 @@
 # Sanket: chaos in, clarity out
 
+[![CI](https://github.com/goat-tarun05/Sanket/actions/workflows/ci.yml/badge.svg)](https://github.com/goat-tarun05/Sanket/actions/workflows/ci.yml)
+
 **Sanket** (Hindi for *signal*) turns the chaos of a medical emergency (a panicked voice note in Hinglish, photos of crumpled prescriptions, a WhatsApp message) into a **verified, structured handoff** that a doctor can act on in seconds.
 
 > Built for PromptWars × In AI Era: *From Chaos to Action: The Gemini Life Bridge*.
@@ -73,9 +75,14 @@ Open http://localhost:8080.
 
 ## Tests
 ```bash
-pytest -q
+pip install -r requirements-dev.txt
+ruff check .   # lint, including security checks
+mypy           # type check of app/
+pytest -q      # 70 tests; Gemini is faked, no key needed
 ```
-45 tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, and handoff/FHIR generation (Gemini is mocked).
+The tests cover the rules engine, drug normalisation, interactions, allergy clashes, keyword fallback, the three sample cases, upload validation, rate limiting, the verifier failing safe, the two-phase stream, the demo backup, handoff/FHIR generation, English/Hindi text parity, and the front-end rules (no inline code, no `innerHTML`, no external assets, strict CSP).
+
+GitHub Actions runs all of this on every push, then builds the Docker image and checks that `/health` answers.
 
 ## Deploy to Cloud Run
 ```bash

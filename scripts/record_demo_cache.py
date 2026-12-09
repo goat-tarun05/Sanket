@@ -36,7 +36,7 @@ def case_inputs(case: dict) -> tuple[list[bytes], bytes | None, str]:
 async def record(case: dict) -> None:
     images, audio, text = case_inputs(case)
     media = [MediaPart(b, mimetypes.guess_type(n)[0] or "image/jpeg", f"image:{i}")
-             for i, (b, n) in enumerate(zip(images, case["images"]), 1)]
+             for i, (b, n) in enumerate(zip(images, case["images"], strict=True), 1)]
     extraction = await gemini_client.extract(media, text)
     verification = await gemini_client.verify(media, text, extraction)
     out = {

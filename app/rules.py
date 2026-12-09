@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Iterable, Optional
 
 from .config import DATA_DIR
-from .models import FiredRule, InteractionHit, SafetyReport
+from .models import FiredRule, InteractionHit, SafetyReport, Triage
 
 LEVEL_ORDER = {"GREEN": 0, "AMBER": 1, "RED": 2}
 SEVERITY_ORDER = {"critical": 0, "high": 1, "moderate": 2}
@@ -256,7 +256,7 @@ def build_report(*, meds: list[tuple[str, Optional[str]]], allergies: list[str],
     clashes = find_allergy_clashes(allergies, facts)
     fired = evaluate_rules(all_symptoms, classes, age_years, raw_text, allergy_clash=bool(clashes))
 
-    triage = "GREEN"
+    triage: Triage = "GREEN"
     for f in fired:
         if LEVEL_ORDER[f.level] > LEVEL_ORDER[triage]:
             triage = f.level

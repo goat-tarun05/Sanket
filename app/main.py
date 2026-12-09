@@ -97,6 +97,8 @@ async def analyze(
         next((m.data for m in media if m.label == "audio"), None), text))
 
     def backup_response(reason: str) -> AnalyzeResponse:
+        if backup is None:  # only called when a backup exists
+            raise RuntimeError("no demo backup")
         log.warning("using demo backup", extra={"request_id": rid, "error": reason})
         result = _build_response(backup.extraction, backup.verification, text)
         result.demo_backup = {"case_id": backup.case_id, "recorded_at": backup.recorded_at}
@@ -113,7 +115,7 @@ async def analyze(
         if not backup:
             log.warning("extraction unavailable", extra={"request_id": rid, "error": str(e)})
             raise HTTPException(503, "The AI service is unavailable right now. Please try again, "
-                                     "or call 112 if this is an emergency.")
+                                     "or call 112 if this is an emergency.") from e
         early = backup_response(f"extraction: {type(e).__name__}")
         if not stream:
             return early

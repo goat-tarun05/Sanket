@@ -1,6 +1,16 @@
 """Fake Gemini outputs for tests (modelled on samples/case2_allergy_conflict)."""
-from app.models import (GxAllergy, GxCondition, GxConflict, GxExtraction, GxMedication, GxMissed,
-                        GxPatient, GxSymptom, GxVerdict, GxVerification)
+from app.models import (
+    GxAllergy,
+    GxCondition,
+    GxConflict,
+    GxExtraction,
+    GxMedication,
+    GxMissed,
+    GxPatient,
+    GxSymptom,
+    GxVerdict,
+    GxVerification,
+)
 
 VOICE = ("Mummy ko teen din se bukhaar hai, khaansi aur gala bhi kharab hai. "
          "Unko koi allergy-wallergy nahi hai. Bas thyroid ki goli leti hain.")

@@ -15,7 +15,7 @@ CASES = json.loads((SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))["ca
 
 def files_for(case):
     images, _, text = case_inputs(case)
-    return ([("images", (n, b, "image/jpeg")) for n, b in zip(case["images"], images)], text)
+    return ([("images", (n, b, "image/jpeg")) for n, b in zip(case["images"], images, strict=True)], text)
 
 
 @pytest.fixture

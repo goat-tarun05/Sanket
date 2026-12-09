@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 import segno
 
@@ -24,6 +25,7 @@ LOINC = {
     "pulse_bpm": ("8867-4", "Heart rate", "/min"),
 }
 SEX = {"M": "male", "F": "female", "Other": "other"}
+CONDITION_VER_STATUS = "http://terminology.hl7.org/CodeSystem/condition-ver-status"
 
 
 def _med_line(m) -> str:
@@ -36,12 +38,12 @@ def _med_line(m) -> str:
 
 def _fhir(req: HandoffRequest) -> dict:
     pid = f"urn:uuid:{uuid.uuid4()}"
-    entries = []
+    entries: list[dict[str, Any]] = []
 
     def add(resource: dict, full_url: str | None = None):
         entries.append({"fullUrl": full_url or f"urn:uuid:{uuid.uuid4()}", "resource": resource})
 
-    patient = {"resourceType": "Patient", "gender": SEX.get(req.patient.sex, "unknown")}
+    patient: dict[str, Any] = {"resourceType": "Patient", "gender": SEX.get(req.patient.sex, "unknown")}
     if req.patient.name:
         patient["name"] = [{"text": req.patient.name}]
     if req.patient.age_years is not None:
@@ -50,20 +52,20 @@ def _fhir(req: HandoffRequest) -> dict:
     subject = {"reference": pid}
     for c in req.conditions:
         add({"resourceType": "Condition", "subject": subject, "code": {"text": c},
-             "verificationStatus": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-ver-status", "code": "provisional"}]}})
+             "verificationStatus": {"coding": [{"system": CONDITION_VER_STATUS, "code": "provisional"}]}})
     for m in req.medications:
         add({"resourceType": "MedicationStatement", "status": "active", "subject": subject,
              "medicationCodeableConcept": {"text": m.brand + (f" ({m.generic})" if m.generic else "")},
              "dosage": [{"text": " ".join(x for x in [m.dose, m.frequency] if x) or "not stated"}]})
     for a in req.allergies:
-        r = {"resourceType": "AllergyIntolerance", "patient": subject, "code": {"text": a.substance},
+        r: dict[str, Any] = {"resourceType": "AllergyIntolerance", "patient": subject, "code": {"text": a.substance},
              "criticality": "high"}
         if a.reaction:
             r["reaction"] = [{"description": a.reaction}]
         add(r)
     for v in req.vitals:
         code, display, unit = LOINC.get(v.kind, (None, v.kind, ""))
-        obs = {"resourceType": "Observation", "status": "preliminary", "subject": subject,
+        obs: dict[str, Any] = {"resourceType": "Observation", "status": "preliminary", "subject": subject,
                "code": {"text": display}, "valueQuantity": {"value": v.value, "unit": unit}}
         if code:
             obs["code"]["coding"] = [{"system": "http://loinc.org", "code": code, "display": display}]

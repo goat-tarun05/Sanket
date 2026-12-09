@@ -1,0 +1,46 @@
+"""Front-end rules: zero-build vanilla files, strict CSP, no HTML injection, calm styling."""
+import re
+
+from fastapi.testclient import TestClient
+
+from app import main
+from app.config import STATIC_DIR
+
+HTML = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+JS = {p.name: p.read_text(encoding="utf-8") for p in STATIC_DIR.glob("*.js")}
+CSS = (STATIC_DIR / "styles.css").read_text(encoding="utf-8")
+ALL = {"index.html": HTML, "styles.css": CSS, **JS}
+
+# The only absolute URLs allowed in static/: the SVG namespace and the "Nearest hospitals" link.
+ALLOWED_URLS = {"http://www.w3.org/2000/svg", "https://www.google.com/maps/search/hospital+near+me"}
+
+
+def test_no_inline_scripts_or_handlers():
+    assert not re.search(r"<script(?![^>]*\bsrc=)", HTML)
+    assert not re.search(r"\son[a-z]+\s*=", HTML)
+
+
+def test_no_inline_styles():
+    for name, text in ALL.items():
+        assert not re.search(r"\bstyle\s*=|\.style\.|setAttribute\(\s*[\"']style", text), name
+
+
+def test_no_html_injection_apis():
+    for name, text in JS.items():
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function", text), name
+
+
+def test_no_external_assets_or_urls():
+    for name, text in ALL.items():
+        urls = set(re.findall(r"https?://[^\s\"'<>)]+", text))
+        assert urls <= ALLOWED_URLS, (name, urls - ALLOWED_URLS)
+    assert not re.search(r"@import|url\(\s*[\"']?https?:", CSS)
+
+
+def test_calm_styling_only():
+    assert not re.search(r"gradient|backdrop-filter|blur\(|text-shadow|@font-face", CSS)
+
+
+def test_csp_header_blocks_inline_and_external_code():
+    csp = TestClient(main.app).get("/").headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "style-src 'self'" in csp and "'unsafe-inline'" not in csp

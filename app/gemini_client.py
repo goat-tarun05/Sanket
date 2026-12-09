@@ -10,7 +10,7 @@ import json
 import logging
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Optional, TypeVar, cast
 
 from google import genai
 from google.genai import types
@@ -20,6 +20,7 @@ from . import config
 from .models import GxExtraction, GxVerification
 
 log = logging.getLogger("sanket.gemini")
+M = TypeVar("M", bound=BaseModel)
 
 
 class GeminiUnavailable(RuntimeError):
@@ -59,13 +60,13 @@ def _contents(media: list[MediaPart], text: str, extra: Optional[str] = None) ->
     return parts
 
 
-async def _generate(system: str, contents: list, schema: type[BaseModel], temperature: float) -> BaseModel:
+async def _generate(system: str, contents: list, schema: type[M], temperature: float) -> M:
     cfg = types.GenerateContentConfig(
         system_instruction=system,
         response_mime_type="application/json",
         response_schema=schema,
         temperature=temperature,
-        thinking_config=(types.ThinkingConfig(thinking_level=config.GEMINI_THINKING_LEVEL)
+        thinking_config=(types.ThinkingConfig(thinking_level=cast(Any, config.GEMINI_THINKING_LEVEL))
                          if config.GEMINI_THINKING_LEVEL else None),
     )
     last_err: Exception | None = None

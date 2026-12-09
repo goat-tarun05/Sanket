@@ -3,8 +3,14 @@ import json
 import pytest
 
 from app.config import DATA_DIR, SAMPLES_DIR
-from app.rules import (build_report, derive_symptoms, evaluate_rules, find_allergy_clashes, lookup_drug,
-                       med_facts, normalize_name)
+from app.rules import (
+    build_report,
+    derive_symptoms,
+    find_allergy_clashes,
+    lookup_drug,
+    med_facts,
+    normalize_name,
+)
 
 
 def report(meds=(), allergies=(), symptoms=(), vitals=(), age=None, pregnant=None, raw=""):
