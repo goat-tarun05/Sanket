@@ -1,0 +1,43 @@
+{
+  "id": "case3_confused_diabetic",
+  "title": "Confused and sweating: stroke or low sugar?",
+  "demo_point": "TEXT input mode (a messy WhatsApp message). The sender fears a stroke; the rules engine sees insulin + sulfonylurea + skipped dinner + sweating/confusion and puts 'check sugar now' first, while still keeping stroke on the list. Also catches a new antibiotic (Ciplox) that can swing blood sugar.",
+  "inputs": {
+    "images": ["prescription.jpg"],
+    "voice_script": null,
+    "text_file": "whatsapp_message.txt",
+    "language": "Hinglish"
+  },
+  "expected": {
+    "patient": {"name": "Mr. Sharma", "age": 72, "sex": "M"},
+    "conditions": ["type 2 diabetes", "recent urinary tract infection"],
+    "medications": [
+      {"brand": "Human Mixtard 30/70", "generic": "insulin (human, premixed)", "dose": "20 U morning, 16 U evening", "frequency": "twice daily before meals", "source": "image"},
+      {"brand": "Amaryl", "generic": "glimepiride", "dose": "2 mg", "frequency": "once daily before breakfast", "source": "image"},
+      {"brand": "Glycomet", "generic": "metformin", "dose": "500 mg", "frequency": "twice daily", "source": "image"},
+      {"brand": "Met XL", "generic": "metoprolol", "dose": "25 mg", "frequency": "once daily", "source": "image"},
+      {"brand": "Ciplox", "generic": "ciprofloxacin", "dose": "500 mg", "frequency": "twice daily for 5 days (started 06/12)", "source": "image + text"}
+    ],
+    "allergies": [],
+    "symptoms": ["confusion", "sweating", "shaking", "skipped dinner"],
+    "triage": "RED",
+    "rules_fired": ["R07"],
+    "interactions": [
+      "I14 glimepiride + ciprofloxacin (moderate)",
+      "I15 insulin + ciprofloxacin (moderate)",
+      "I16 insulin + metoprolol (moderate, can hide low-sugar signs)",
+      "I17 glimepiride + metoprolol (moderate)"
+    ],
+    "verification_notes": [
+      "Text says 'mixtard 20 units subah sham' (20 both times); prescription says 20 U morning / 16 U evening: show as dose conflict",
+      "Stroke cannot be ruled out from text: keep FAST check in checklist"
+    ],
+    "checklist_top": [
+      "Check blood sugar NOW if a glucometer is available",
+      "If he is awake and can swallow: give 3-4 teaspoons of sugar in water or juice",
+      "If he becomes unconscious, or is not better in 15 minutes: call 108",
+      "Also check FAST (face, arm, speech). If any sign, call 112 at once",
+      "Bring insulin, Amaryl and Ciplox strips to the hospital"
+    ]
+  }
+}

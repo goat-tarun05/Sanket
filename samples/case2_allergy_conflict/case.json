@@ -1,0 +1,39 @@
+{
+  "id": "case2_allergy_conflict",
+  "title": "The allergy nobody remembered",
+  "demo_point": "THE HERO DEMO. The voice note says 'no allergies', but a 2019 discharge summary records a penicillin allergy, and today's prescription has Augmentin (a penicillin). Sanket shows a CONFLICT and blocks the handoff until a human resolves it.",
+  "inputs": {
+    "images": ["old_discharge_summary.jpg", "new_prescription.jpg"],
+    "voice_script": "voice_script.md",
+    "text": null,
+    "language": "Hinglish"
+  },
+  "expected": {
+    "patient": {"name": "Sunita Sharma", "age": 45, "sex": "F"},
+    "conditions": ["hypothyroidism", "past cellulitis (2019)"],
+    "medications": [
+      {"brand": "Augmentin", "generic": "amoxicillin + clavulanate", "dose": "625 mg", "frequency": "twice daily for 5 days", "source": "new_prescription"},
+      {"brand": "Dolo 650", "generic": "paracetamol", "dose": "650 mg", "frequency": "as needed for fever", "source": "new_prescription"},
+      {"brand": "Ascoril LS", "generic": "UNRECOGNIZED: not in dictionary", "dose": "10 ml", "frequency": "three times daily", "source": "new_prescription"},
+      {"brand": "Thyronorm", "generic": "levothyroxine", "dose": "50 mcg", "frequency": "once daily", "source": "old_discharge_summary", "note": "from 2019; confirm if still taking"}
+    ],
+    "allergies": [{"substance": "penicillin (ampicillin)", "reaction": "rash, lip swelling", "source": "old_discharge_summary"}],
+    "symptoms": ["fever for 3 days", "cough", "sore throat"],
+    "triage": "AMBER",
+    "rules_fired": ["R25"],
+    "conflicts": [
+      {"field": "allergies", "voice_says": "no allergies", "document_says": "PENICILLIN allergy (rash, lip swelling), 2019", "resolution_required": true}
+    ],
+    "interactions": ["ALLERGY: penicillin allergy vs Augmentin (critical)"],
+    "verification_notes": [
+      "Ascoril LS not in drug dictionary: show as unverified, ask user to confirm",
+      "Thyronorm is from a 2019 document: ask if still current"
+    ],
+    "checklist_top": [
+      "Do NOT start Augmentin until a doctor confirms. The 2019 record shows a penicillin allergy with lip swelling",
+      "Call or revisit Dr. P. Nair and show the discharge summary",
+      "Paracetamol (Dolo 650) for fever is OK as prescribed",
+      "If lips/face swell or breathing gets hard: call 112 / 108 now"
+    ]
+  }
+}

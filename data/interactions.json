@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "purpose": "Dangerous drug combinations, matched by class (or by generic name). The rules engine flags any pair found in the patient's medicine list.",
+    "severity_levels": ["critical", "high", "moderate"],
+    "note": "Demo dataset of well-known interactions for decision support. Always defer to a doctor or pharmacist."
+  },
+  "pairs": [
+    {"id": "I01", "a": "anticoagulant", "b": "nsaid", "severity": "high", "effect": "Much higher risk of serious bleeding (stomach, brain).", "advice": "Do not give more painkillers like Combiflam/Brufen. Tell the doctor."},
+    {"id": "I02", "a": "anticoagulant", "b": "antiplatelet", "severity": "high", "effect": "Higher bleeding risk when two blood thinners are combined.", "advice": "Tell the doctor the patient takes both."},
+    {"id": "I03", "a": "warfarin", "b": "azole_antifungal", "severity": "high", "effect": "Raises warfarin level (INR); bleeding risk.", "advice": "Doctor should check INR."},
+    {"id": "I04", "a": "warfarin", "b": "fluoroquinolone", "severity": "high", "effect": "Raises warfarin effect; bleeding risk.", "advice": "Doctor should check INR."},
+    {"id": "I05", "a": "warfarin", "b": "macrolide", "severity": "moderate", "effect": "Can raise warfarin effect.", "advice": "Doctor should check INR."},
+    {"id": "I06", "a": "warfarin", "b": "amiodarone", "severity": "high", "effect": "Raises warfarin effect strongly.", "advice": "Doctor should check INR."},
+    {"id": "I07", "a": "nitrate", "b": "pde5_inhibitor", "severity": "critical", "effect": "Can cause a dangerous drop in blood pressure.", "advice": "Never give nitrate (e.g. Sorbitrate) if sildenafil/tadalafil was taken in the last 24-48 hours. Tell the paramedic."},
+    {"id": "I08", "a": "ace_inhibitor", "b": "k_sparing_diuretic", "severity": "high", "effect": "Potassium can rise to dangerous levels.", "advice": "Doctor should check potassium."},
+    {"id": "I09", "a": "arb", "b": "k_sparing_diuretic", "severity": "high", "effect": "Potassium can rise to dangerous levels.", "advice": "Doctor should check potassium."},
+    {"id": "I10", "a": "ace_inhibitor", "b": "nsaid", "severity": "moderate", "effect": "Kidney injury risk, especially with dehydration or a water pill.", "advice": "Avoid extra painkillers; tell the doctor."},
+    {"id": "I11", "a": "arb", "b": "nsaid", "severity": "moderate", "effect": "Kidney injury risk, especially with dehydration or a water pill.", "advice": "Avoid extra painkillers; tell the doctor."},
+    {"id": "I12", "a": "ssri", "b": "opioid", "severity": "high", "effect": "Risk of serotonin syndrome and seizures (especially with tramadol).", "advice": "Tell the doctor; watch for agitation, shaking, fever."},
+    {"id": "I13", "a": "ssri", "b": "anticoagulant", "severity": "moderate", "effect": "Higher bleeding risk.", "advice": "Tell the doctor."},
+    {"id": "I14", "a": "sulfonylurea", "b": "fluoroquinolone", "severity": "moderate", "effect": "Can cause very low or very high blood sugar.", "advice": "Check blood sugar more often."},
+    {"id": "I15", "a": "insulin", "b": "fluoroquinolone", "severity": "moderate", "effect": "Can cause very low or very high blood sugar.", "advice": "Check blood sugar more often."},
+    {"id": "I16", "a": "insulin", "b": "beta_blocker", "severity": "moderate", "effect": "Can hide warning signs of low blood sugar (shaking, fast heartbeat).", "advice": "Check sugar if patient is confused or sweaty."},
+    {"id": "I17", "a": "sulfonylurea", "b": "beta_blocker", "severity": "moderate", "effect": "Can hide warning signs of low blood sugar.", "advice": "Check sugar if patient is confused or sweaty."},
+    {"id": "I18", "a": "antimetabolite", "b": "nsaid", "severity": "high", "effect": "Methotrexate toxicity (blood, kidney).", "advice": "Tell the doctor."},
+    {"id": "I19", "a": "mood_stabilizer", "b": "nsaid", "severity": "high", "effect": "Lithium levels can rise to toxic levels.", "advice": "Doctor should check lithium level."},
+    {"id": "I20", "a": "mood_stabilizer", "b": "ace_inhibitor", "severity": "high", "effect": "Lithium levels can rise.", "advice": "Doctor should check lithium level."},
+    {"id": "I21", "a": "mood_stabilizer", "b": "loop_diuretic", "severity": "high", "effect": "Lithium levels can rise.", "advice": "Doctor should check lithium level."},
+    {"id": "I22", "a": "cardiac_glycoside", "b": "antiarrhythmic", "severity": "high", "effect": "Digoxin toxicity (slow heart, vomiting, confusion).", "advice": "Doctor should check digoxin level."},
+    {"id": "I23", "a": "benzodiazepine", "b": "opioid", "severity": "high", "effect": "Heavy sedation and slowed breathing.", "advice": "Watch breathing; tell the doctor."},
+    {"id": "I24", "a": "clarithromycin", "b": "statin", "severity": "moderate", "effect": "Muscle damage risk.", "advice": "Tell the doctor."},
+    {"id": "I25", "a": "clopidogrel", "b": "omeprazole", "severity": "moderate", "effect": "Can reduce clopidogrel's effect.", "advice": "Doctor may switch the acidity medicine."}
+  ],
+  "allergy_cross_reactivity": [
+    {"allergy": "penicillin", "blocks_classes": ["penicillin"], "severity": "critical", "message": "Patient is recorded as allergic to penicillin, and a penicillin-family antibiotic is prescribed."},
+    {"allergy": "aspirin", "blocks_classes": ["nsaid"], "severity": "high", "message": "Aspirin/NSAID allergy recorded, and an NSAID is listed."},
+    {"allergy": "nsaid", "blocks_classes": ["nsaid"], "severity": "high", "message": "NSAID allergy recorded, and an NSAID is listed."}
+  ]
+}

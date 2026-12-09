@@ -1,0 +1,9 @@
+{
+  "name": "Sanket: chaos in, clarity out",
+  "short_name": "Sanket",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f3d3e",
+  "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

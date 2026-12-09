@@ -1,0 +1,37 @@
+{
+  "id": "case1_fall_on_blood_thinner",
+  "title": "Fall at home while on a blood thinner",
+  "demo_point": "Rules engine escalates to RED even if Gemini under-triages, and catches a hidden painkiller interaction mentioned only in the voice note.",
+  "inputs": {
+    "images": ["prescription.jpg"],
+    "voice_script": "voice_script.md",
+    "text": null,
+    "language": "Hinglish"
+  },
+  "expected": {
+    "patient": {"name": "Ramesh Kumar", "age": 68, "sex": "M"},
+    "conditions": ["atrial fibrillation", "hypertension", "type 2 diabetes"],
+    "medications": [
+      {"brand": "Uniwarfin", "generic": "warfarin", "dose": "5 mg", "frequency": "once daily at night", "source": "image"},
+      {"brand": "Telma", "generic": "telmisartan", "dose": "40 mg", "frequency": "once daily", "source": "image"},
+      {"brand": "Glycomet", "generic": "metformin", "dose": "500 mg", "frequency": "twice daily", "source": "image"},
+      {"brand": "Pan 40", "generic": "pantoprazole", "dose": "40 mg", "frequency": "once daily before breakfast", "source": "image"},
+      {"brand": "Combiflam", "generic": "ibuprofen + paracetamol", "dose": "unknown", "frequency": "given yesterday", "source": "voice"}
+    ],
+    "allergies": [],
+    "symptoms": ["fall", "head injury", "drowsiness", "vomiting"],
+    "triage": "RED",
+    "rules_fired": ["R03"],
+    "interactions": ["I01 warfarin + ibuprofen (high)", "I11 telmisartan + ibuprofen (moderate)"],
+    "verification_notes": [
+      "Combiflam dose is unknown: mark as needs confirmation",
+      "Exact time of the fall is not stated: ask"
+    ],
+    "checklist_top": [
+      "Go to the emergency department now (head injury on warfarin)",
+      "Bring the Uniwarfin strip and last INR report",
+      "Do not give any more Combiflam or other painkillers",
+      "Tell the doctor about the drowsiness and vomiting"
+    ]
+  }
+}

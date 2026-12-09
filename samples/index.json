@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "id": "case2_allergy_conflict",
+      "title": "Allergy nobody remembered (2 photos + voice)",
+      "images": ["old_discharge_summary.jpg", "new_prescription.jpg"],
+      "audio": null,
+      "text": "(Voice note transcript) Mummy ko teen din se bukhaar hai, khaansi aur gala bhi kharab hai. Aaj clinic gaye the, doctor ne dawai likh di hai, photo bhej raha hoon. Unko koi allergy-wallergy nahi hai. Bas thyroid ki goli leti hain. Chemist se dawai le aaun?"
+    },
+    {
+      "id": "case1_fall_on_blood_thinner",
+      "title": "Fall on a blood thinner (photo + voice)",
+      "images": ["prescription.jpg"],
+      "audio": null,
+      "text": "(Voice note transcript) Hello... haan, papa bathroom mein gir gaye, sir pe peeche chot lagi hai. Thoda khoon nikla tha, ab ruk gaya hai. Lekin abhi unko bahut neend aa rahi hai, aur ek baar ulti bhi hui hai. Unki BP aur sugar ki dawai chalti hai... aur ek khoon patla karne wali goli bhi, naam yaad nahi. Aur haan, kal ghutne ke dard ke liye maine unhe Combiflam di thi. Ab kya karein?"
+    },
+    {
+      "id": "case3_confused_diabetic",
+      "title": "Confused and sweating (photo + WhatsApp text)",
+      "images": ["prescription.jpg"],
+      "audio": null,
+      "text_file": "whatsapp_message.txt"
+    }
+  ],
+  "_note": "When you record the voice notes, save them as samples/<case>/voice.m4a (or .mp3/.wav), set \"audio\": \"voice.m4a\" and set \"text\" to null. The browser converts the audio to WAV before upload."
+}
